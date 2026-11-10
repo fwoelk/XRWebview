@@ -1,0 +1,69 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Samples.SpatialKeyboard;
+
+namespace XRChromeWebview
+{
+    /// <summary>
+    /// Opens and closes the (unmodified) XRI Spatial Keyboard with a controller button. Submitting the keyboard types the text into the
+    /// Remote Browser's focused page field and presses Enter (<see cref="KeyboardSubmit"/>).
+    /// </summary>
+    public sealed class SpatialKeyboardToggle : MonoBehaviour
+    {
+        [SerializeField] XRKeyboard keyboard;
+        [Tooltip("Optional. Found in the scene when empty.")]
+        [SerializeField] BrowserPanel panel;
+        [SerializeField] InputAction toggleAction = new InputAction("Toggle Spatial Keyboard", InputActionType.Button, "<XRController>{LeftHand}/primaryButton");
+        [Tooltip("Where the keyboard opens, relative to the head (yaw only): metres ahead, metres below eye level.")]
+        [SerializeField] Vector2 openOffset = new Vector2(0.7f, -0.4f);
+        [Tooltip("Pitch of the opened keyboard towards the head, in degrees.")]
+        [SerializeField] float openTilt = 20f;
+
+        void Awake()
+        {
+            if (keyboard == null) keyboard = GetComponentInChildren<XRKeyboard>(true);
+            if (panel == null) panel = FindAnyObjectByType<BrowserPanel>();
+            keyboard.gameObject.SetActive(false);
+        }
+
+        void OnEnable()
+        {
+            toggleAction.performed += OnTogglePressed;
+            toggleAction.Enable();
+            keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
+        }
+
+        void OnDisable()
+        {
+            toggleAction.performed -= OnTogglePressed;
+            toggleAction.Disable();
+            if (keyboard != null) keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
+        }
+
+        void OnTogglePressed(InputAction.CallbackContext _) => Toggle();
+
+        public void Toggle()
+        {
+            if (keyboard.isOpen) { keyboard.Close(); return; }
+
+            var head = Camera.main != null ? Camera.main.transform : null;
+            if (head != null)
+            {
+                var flatForward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+                if (flatForward == Vector3.zero) flatForward = Vector3.forward;
+                var yaw = Quaternion.LookRotation(flatForward, Vector3.up);
+                keyboard.transform.SetPositionAndRotation(
+                    head.position + flatForward * openOffset.x + Vector3.up * openOffset.y,
+                    yaw * Quaternion.Euler(openTilt, 0f, 0f));
+            }
+            keyboard.OpenCleared();
+        }
+
+        void OnTextSubmitted(KeyboardTextEventArgs args)
+        {
+            var backend = panel != null ? panel.Backend : null;
+            if (backend == null || !backend.IsConnected) return;
+            KeyboardSubmit.Submit(backend, args.keyboardText);
+        }
+    }
+}
