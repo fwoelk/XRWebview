@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,6 +18,21 @@ namespace XRChromeWebview
         public int JpegQuality = 70;
     }
 
+    /// <summary>Timing of one decoded Frame. Seconds are on the <see cref="Stopwatch"/> clock.</summary>
+    public readonly struct FrameTiming
+    {
+        public readonly double ReceivedAtSeconds;
+        public readonly double DecodedAtSeconds;
+        public readonly double DecodeMs;
+
+        public FrameTiming(double receivedAtSeconds, double decodedAtSeconds, double decodeMs)
+        {
+            ReceivedAtSeconds = receivedAtSeconds;
+            DecodedAtSeconds = decodedAtSeconds;
+            DecodeMs = decodeMs;
+        }
+    }
+
     public sealed class CdpBackend : IBrowserBackend
     {
         public event Action LoadingStarted;
@@ -24,6 +40,14 @@ namespace XRChromeWebview
         public event Action<string> TitleChanged;
         public event Action<string> UrlChanged;
         public event Action<string> Error;
+
+        /// <summary>Raised from <see cref="Pump"/> after each Frame decode (only the newest pending Frame is decoded).</summary>
+        public event Action<FrameTiming> FrameDecoded;
+
+        /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a button-down Pointer event and the next received Frame.</summary>
+        public event Action<double> PointerToFrameLatency;
+
+        static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         readonly string endpoint;
         CdpClient page;
@@ -38,7 +62,8 @@ namespace XRChromeWebview
 
         readonly BackendOptions options;
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
-        byte[] newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
+        sealed class PendingFrame { public byte[] Data; public double ReceivedAt; }
+        PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
 
@@ -50,8 +75,17 @@ namespace XRChromeWebview
         {
             while (mainThread.TryDequeue(out var action)) action();
             var newest = Interlocked.Exchange(ref newestFrame, null);
-            if (newest != null) Texture.LoadImage(newest);
+            if (newest != null)
+            {
+                double start = Now;
+                Texture.LoadImage(newest.Data);
+                double end = Now;
+                FrameDecoded?.Invoke(new FrameTiming(newest.ReceivedAt, end, (end - start) * 1000.0));
+            }
         }
+
+        // Time of the latest button-down Pointer event that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
+        double pointerDownAt = double.NaN;
 
         void OnEvent(string method, JObject p)
         {
@@ -59,7 +93,14 @@ namespace XRChromeWebview
             {
                 case "Page.screencastFrame":
                     var data = Convert.FromBase64String((string)p["data"]);
-                    Interlocked.Exchange(ref newestFrame, data);
+                    double receivedAt = Now;
+                    Interlocked.Exchange(ref newestFrame, new PendingFrame { Data = data, ReceivedAt = receivedAt });
+                    double downAt = Interlocked.Exchange(ref pointerDownAt, double.NaN);
+                    if (!double.IsNaN(downAt))
+                    {
+                        double ms = (receivedAt - downAt) * 1000.0;
+                        mainThread.Enqueue(() => PointerToFrameLatency?.Invoke(ms));
+                    }
                     _ = AckAsync(page, (int)p["sessionId"]);
                     break;
                 case "Page.frameStartedLoading":
@@ -258,6 +299,7 @@ namespace XRChromeWebview
             lastPressTick = now;
             lastPressPx = px;
             buttonsDown |= ButtonBit(button);
+            Interlocked.Exchange(ref pointerDownAt, Now);
             e["button"] = button.ToString().ToLowerInvariant();
             e["clickCount"] = clickCount;
             _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));

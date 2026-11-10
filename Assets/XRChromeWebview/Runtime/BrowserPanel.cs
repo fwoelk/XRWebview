@@ -39,6 +39,9 @@ namespace XRChromeWebview
             }
             var b = new CdpBackend(ep, new BackendOptions { ViewportWidth = viewportWidth, ViewportHeight = viewportHeight });
             backend = b;
+#if UNITY_EDITOR || DEBUG
+            overlay = PanelOverlay.Attach(this, b);
+#endif
             b.Error += msg => { if (!ShuttingDown) Fail(msg); };
             GetComponent<Renderer>().material.mainTexture = b.Texture;
             try
@@ -111,8 +114,16 @@ namespace XRChromeWebview
 
         void Update() => backend?.Pump();
 
+#if UNITY_EDITOR || DEBUG
+        PanelOverlay overlay;
+#endif
+
         void OnDisable()
         {
+#if UNITY_EDITOR || DEBUG
+            if (overlay != null) Destroy(overlay.gameObject);
+            overlay = null;
+#endif
             backend?.Dispose();
             backend = null;
         }
