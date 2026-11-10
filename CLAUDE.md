@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Design stage only. The repo contains `README.md`, `handoff-openwebview-remote-chrome-cdp.md` and a Unity `.gitignore`; there is no Unity project, code, build or test setup yet. `handoff-openwebview-remote-chrome-cdp.md` is the full design (architecture, connectivity options, risks, milestones, open questions). Read it before starting, and confirm scope and the first milestone with the user before writing code.
+Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome, mouse and keyboard input) is merged; Quest work (milestone: Panel on Meta Quest 3, spec #10) is in progress: XR setup, the start script `scripts/start-remote-browser.sh` and the Panel connecting on the headset are in, Controller ray input, Spatial Keyboard and Overlay are not. `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
 
 ## Goal
 
