@@ -15,8 +15,6 @@ namespace XRChromeWebview
         TextMesh text;
         double nextLogAt;
 
-        static double Now => Time.realtimeSinceStartupAsDouble;
-
         public static PanelOverlay Attach(BrowserPanel panel, CdpBackend backend)
         {
             var go = new GameObject("PanelOverlay");
@@ -31,23 +29,15 @@ namespace XRChromeWebview
             // Panel is scaled (aspect, 1, 1); undo it so the text is not stretched.
             transform.localScale = new Vector3(1f / panel.localScale.x, 1f / panel.localScale.y, 1f);
             transform.localPosition = new Vector3(0f, 0.5f, -0.01f);
-            text = gameObject.AddComponent<TextMesh>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
-            text.anchor = TextAnchor.UpperCenter;
-            text.alignment = TextAlignment.Center;
-            text.color = new Color(0.4f, 1f, 0.4f);
-            text.fontSize = 64;
-            text.characterSize = 0.006f;
+            text = PanelText.Add(gameObject, TextAnchor.UpperCenter, new Color(0.4f, 1f, 0.4f), 0.006f);
             backend.FrameDecoded += t => stats.AddFrame(t.DecodedAtSeconds, t.DecodeMs);
             backend.PointerToFrameLatency += stats.AddLatency;
         }
 
         void Update()
         {
-            double now = Now;
-            // Backend timestamps are Stopwatch seconds; Fps only needs them relative to "now" on the same clock.
-            string line = stats.Format(System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
+            double now = CdpBackend.Now;
+            string line = stats.Format(now);
             text.text = line;
             if (now >= nextLogAt)
             {

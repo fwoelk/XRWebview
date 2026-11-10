@@ -47,7 +47,8 @@ namespace XRChromeWebview
         /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a button-down Pointer event and the next received Frame.</summary>
         public event Action<double> PointerToFrameLatency;
 
-        static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        /// <summary>The clock of all Backend timings (<see cref="FrameTiming"/>, latency): <see cref="Stopwatch"/> seconds.</summary>
+        public static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         readonly string endpoint;
         CdpClient page;
