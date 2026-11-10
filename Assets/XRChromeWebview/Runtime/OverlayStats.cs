@@ -6,12 +6,11 @@ namespace XRChromeWebview
     /// <summary>Pure aggregation of Frame timings for the Overlay: frames per second over the last second, rolling decode average, last click-to-frame latency.</summary>
     public sealed class OverlayStats
     {
-        readonly int decodeWindow;
+        public const int DecodeWindow = 30;
+
         readonly Queue<double> decodes = new Queue<double>();
         readonly Queue<double> frameTimes = new Queue<double>();
         double decodeSum;
-
-        public OverlayStats(int decodeWindow = 30) { this.decodeWindow = decodeWindow; }
 
         public double LastLatencyMs { get; private set; } = double.NaN;
 
@@ -22,7 +21,7 @@ namespace XRChromeWebview
             frameTimes.Enqueue(atSeconds);
             decodes.Enqueue(decodeMs);
             decodeSum += decodeMs;
-            if (decodes.Count > decodeWindow) decodeSum -= decodes.Dequeue();
+            if (decodes.Count > DecodeWindow) decodeSum -= decodes.Dequeue();
         }
 
         public void AddLatency(double ms) => LastLatencyMs = ms;

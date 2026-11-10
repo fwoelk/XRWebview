@@ -18,13 +18,11 @@ namespace XRChromeWebview.Tests
         [Test]
         public void DecodeMs_IsRollingAverageOfLastN()
         {
-            var s = new OverlayStats(decodeWindow: 3);
-            s.AddFrame(0.0, 100.0);
-            s.AddFrame(0.1, 2.0);
-            s.AddFrame(0.2, 4.0);
-            s.AddFrame(0.3, 6.0);
+            var s = new OverlayStats();
+            s.AddFrame(0.0, 1000.0);
+            for (int i = 0; i < OverlayStats.DecodeWindow; i++) s.AddFrame(0.1 * (i + 1), i % 2 == 0 ? 2.0 : 4.0);
 
-            Assert.AreEqual(4.0, s.DecodeMsAverage, 1e-9);
+            Assert.AreEqual(3.0, s.DecodeMsAverage, 1e-9);
         }
 
         [Test]

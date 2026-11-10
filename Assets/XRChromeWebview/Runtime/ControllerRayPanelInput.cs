@@ -28,8 +28,7 @@ namespace XRChromeWebview
         void Update()
         {
             if (panel == null || interactor == null || panelCollider == null) return;
-            var backend = panel.Backend;
-            if (backend == null || !backend.IsConnected) return;
+            if (!panel.TryGetConnectedBackend(out var backend)) return;
 
             var origin = interactor.curveOrigin;
             bool hit = false;

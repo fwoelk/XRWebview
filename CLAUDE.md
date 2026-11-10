@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome, mouse and keyboard input) is merged; Quest work (milestone: Panel on Meta Quest 3, spec #10) is in progress: XR setup, the start script `scripts/start-remote-browser.sh` and the Panel connecting on the headset are in, Controller ray input, Spatial Keyboard and Overlay are not. `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
+Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome, mouse and keyboard input) is merged; Quest work (milestone: Panel on Meta Quest 3, spec #10) is in progress: XR setup, the start script `scripts/start-remote-browser.sh` and the Panel connecting on the headset are in, Controller ray input, Spatial Keyboard and Overlay are in too. Still open: the headset checks (ticket #17) and whether `ClientWebSocket` works under IL2CPP on the Quest (unverified). `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
 
 ## Goal
 

@@ -61,8 +61,7 @@ namespace XRChromeWebview
 
         void OnTextSubmitted(KeyboardTextEventArgs args)
         {
-            var backend = panel != null ? panel.Backend : null;
-            if (backend == null || !backend.IsConnected) return;
+            if (panel == null || !panel.TryGetConnectedBackend(out var backend)) return;
             KeyboardSubmit.Submit(backend, args.keyboardText);
         }
     }
