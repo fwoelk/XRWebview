@@ -193,11 +193,97 @@ namespace XRChromeWebview
             }
             catch (Exception) { /* connection gone */ }
         }
-        public void PointerMove(Vector2 uv) => throw new NotImplementedException();
-        public void PointerDown(Vector2 uv, PointerButton button) => throw new NotImplementedException();
-        public void PointerUp(Vector2 uv, PointerButton button) => throw new NotImplementedException();
-        public void Scroll(Vector2 uv, Vector2 delta) => throw new NotImplementedException();
-        public void InsertText(string text) => throw new NotImplementedException();
-        public void Key(BrowserKey key) => throw new NotImplementedException();
+
+        JObject MouseEvent(string type, Vector2 uv) => new JObject
+        {
+            ["type"] = type,
+            ["x"] = uv.x * options.ViewportWidth,
+            ["y"] = (1 - uv.y) * options.ViewportHeight,
+        };
+
+        public void PointerMove(Vector2 uv)
+        {
+            RequireConnected();
+            _ = page.SendAsync("Input.dispatchMouseEvent", MouseEvent("mouseMoved", uv));
+        }
+
+        // Multi-click tracking (main thread only): a press near the previous one within the window extends the click sequence.
+        const int MultiClickMs = 500;
+        const float MultiClickPx = 4f;
+        int clickCount;
+        int lastPressTick;
+        Vector2 lastPressPx;
+
+        public void PointerDown(Vector2 uv, PointerButton button)
+        {
+            RequireConnected();
+            var e = MouseEvent("mousePressed", uv);
+            var px = new Vector2((float)e["x"], (float)e["y"]);
+            int now = Environment.TickCount;
+            bool repeat = clickCount > 0 && now - lastPressTick <= MultiClickMs && (px - lastPressPx).magnitude <= MultiClickPx;
+            clickCount = repeat ? clickCount + 1 : 1;
+            lastPressTick = now;
+            lastPressPx = px;
+            e["button"] = button.ToString().ToLowerInvariant();
+            e["clickCount"] = clickCount;
+            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+        }
+
+        public void PointerUp(Vector2 uv, PointerButton button)
+        {
+            RequireConnected();
+            var e = MouseEvent("mouseReleased", uv);
+            e["button"] = button.ToString().ToLowerInvariant();
+            e["clickCount"] = Math.Max(clickCount, 1);
+            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+        }
+        /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>
+        public void Scroll(Vector2 uv, Vector2 delta)
+        {
+            RequireConnected();
+            var e = MouseEvent("mouseWheel", uv);
+            e["deltaX"] = delta.x;
+            e["deltaY"] = delta.y;
+            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+        }
+        public void InsertText(string text)
+        {
+            RequireConnected();
+            _ = page.SendAsync("Input.insertText", new JObject { ["text"] = text });
+        }
+        public void Key(BrowserKey key)
+        {
+            RequireConnected();
+            string name; int vk; string text = null;
+            switch (key)
+            {
+                case BrowserKey.Enter: name = "Enter"; vk = 13; text = "\r"; break;
+                case BrowserKey.Backspace: name = "Backspace"; vk = 8; break;
+                case BrowserKey.Tab: name = "Tab"; vk = 9; break;
+                default: throw new ArgumentOutOfRangeException(nameof(key));
+            }
+            JObject KeyEvent(string type) => new JObject
+            {
+                ["type"] = type,
+                ["key"] = name,
+                ["code"] = name,
+                ["windowsVirtualKeyCode"] = vk,
+            };
+            // keyDown with text makes Chrome also generate the character (Enter); rawKeyDown only triggers the key action.
+            var down = KeyEvent(text != null ? "keyDown" : "rawKeyDown");
+            if (text != null) down["text"] = text;
+            _ = SendKeyAsync(down, KeyEvent("keyUp"));
+        }
+
+        // Sequential so Chrome sees keyDown before keyUp.
+        async Task SendKeyAsync(JObject down, JObject up)
+        {
+            try
+            {
+                await page.SendAsync("Input.dispatchKeyEvent", down).ConfigureAwait(false);
+                await page.SendAsync("Input.dispatchKeyEvent", up).ConfigureAwait(false);
+            }
+            catch (Exception) { /* connection gone */ }
+        }
     }
 }
