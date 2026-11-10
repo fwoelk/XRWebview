@@ -29,6 +29,8 @@ namespace XRChromeWebview.Tests
         readonly List<JObject> targets = new List<JObject>();
         readonly List<Received> received = new List<Received>();
         readonly List<WebSocket> sockets = new List<WebSocket>();
+        readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
+        WebSocket pageSocket;
         int createdCount;
 
         public string Endpoint { get; }
@@ -51,6 +53,8 @@ namespace XRChromeWebview.Tests
 
         public List<Received> Messages { get { lock (gate) return received.ToList(); } }
 
+        public List<Received> MessagesOf(string method) => Messages.Where(m => m.Method == method).ToList();
+
         public Received WaitForMessage(string method, int timeoutMs = 5000)
         {
             var end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -61,6 +65,32 @@ namespace XRChromeWebview.Tests
                 Thread.Sleep(10);
             }
             throw new TimeoutException($"No '{method}' received. Got: {string.Join(", ", Messages.Select(x => x.Method))}");
+        }
+
+        /// <summary>Sends an unsolicited CDP event on the most recently connected page socket.</summary>
+        public void EmitEvent(string method, JObject parameters)
+        {
+            WebSocket ws;
+            lock (gate) ws = pageSocket;
+            Send(ws, new JObject { ["method"] = method, ["params"] = parameters }.ToString()).Wait(5000);
+        }
+
+        async Task Send(WebSocket ws, string json)
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            await sendLock.WaitAsync().ConfigureAwait(false);
+            try { await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cts.Token).ConfigureAwait(false); }
+            finally { sendLock.Release(); }
+        }
+
+        public void WaitForCount(string method, int count, int timeoutMs = 5000)
+        {
+            var end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            while (MessagesOf(method).Count < count)
+            {
+                if (DateTime.UtcNow > end) throw new TimeoutException($"Expected {count} '{method}', got {MessagesOf(method).Count}");
+                Thread.Sleep(10);
+            }
         }
 
         public string PageWebSocketPath(string targetId) => "/devtools/page/" + targetId;
@@ -114,7 +144,7 @@ namespace XRChromeWebview.Tests
                             Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
                         await WriteRaw(stream, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
                         var ws = WebSocket.CreateFromStream(stream, true, null, TimeSpan.FromSeconds(30));
-                        lock (gate) sockets.Add(ws);
+                        lock (gate) { sockets.Add(ws); if (path.StartsWith("/devtools/page/")) pageSocket = ws; }
                         await Serve(ws, path).ConfigureAwait(false);
                         return;
                     }
@@ -169,8 +199,7 @@ namespace XRChromeWebview.Tests
                         AddTarget(id, "page");
                         result["targetId"] = id;
                     }
-                    var reply = Encoding.UTF8.GetBytes(new JObject { ["id"] = msg["id"], ["result"] = result }.ToString());
-                    await ws.SendAsync(new ArraySegment<byte>(reply), WebSocketMessageType.Text, true, cts.Token).ConfigureAwait(false);
+                    await Send(ws, new JObject { ["id"] = msg["id"], ["result"] = result }.ToString()).ConfigureAwait(false);
                 }
             }
             catch (WebSocketException) { /* client dropped */ }

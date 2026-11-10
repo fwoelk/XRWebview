@@ -24,6 +24,9 @@ namespace XRChromeWebview.Cdp
             new ConcurrentDictionary<int, TaskCompletionSource<JObject>>();
         int nextId;
 
+        /// <summary>CDP events (messages without an id). Raised on the receive thread.</summary>
+        public event Action<string, JObject> EventReceived;
+
         public async Task ConnectAsync(Uri url)
         {
             await socket.ConnectAsync(url, cts.Token).ConfigureAwait(false);
@@ -60,6 +63,11 @@ namespace XRChromeWebview.Cdp
                     } while (!r.EndOfMessage);
 
                     var msg = JObject.Parse(Encoding.UTF8.GetString(ms.ToArray()));
+                    if (msg["id"] == null && msg["method"] != null)
+                    {
+                        EventReceived?.Invoke((string)msg["method"], (msg["params"] as JObject) ?? new JObject());
+                        continue;
+                    }
                     if (msg["id"] != null && pending.TryRemove((int)msg["id"], out var tcs))
                     {
                         if (msg["error"] != null) tcs.TrySetException(new CdpException((string)msg["error"]["message"]));
