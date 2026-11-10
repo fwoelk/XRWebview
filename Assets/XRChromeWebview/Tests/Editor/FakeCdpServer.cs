@@ -31,6 +31,7 @@ namespace XRChromeWebview.Tests
         readonly List<WebSocket> sockets = new List<WebSocket>();
         readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
         WebSocket pageSocket;
+        readonly Dictionary<string, JObject> replies = new Dictionary<string, JObject>();
         int createdCount;
 
         public string Endpoint { get; }
@@ -49,6 +50,15 @@ namespace XRChromeWebview.Tests
             cts.Cancel();
             lock (gate) foreach (var s in sockets) s.Abort();
             listener.Stop();
+        }
+
+        /// <summary>Makes the fake answer <paramref name="method"/> with this result instead of an empty one.</summary>
+        public void SetReply(string method, JObject result) { lock (gate) replies[method] = result; }
+
+        /// <summary>Simulates Chrome dying: abruptly closes every open WebSocket.</summary>
+        public void DropConnections()
+        {
+            lock (gate) foreach (var s in sockets) s.Abort();
         }
 
         public List<Received> Messages { get { lock (gate) return received.ToList(); } }
@@ -199,6 +209,7 @@ namespace XRChromeWebview.Tests
                         AddTarget(id, "page");
                         result["targetId"] = id;
                     }
+                    lock (gate) if (replies.TryGetValue(method, out var custom)) result = (JObject)custom.DeepClone();
                     await Send(ws, new JObject { ["id"] = msg["id"], ["result"] = result }.ToString()).ConfigureAwait(false);
                 }
             }

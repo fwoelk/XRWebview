@@ -27,6 +27,9 @@ namespace XRChromeWebview.Cdp
         /// <summary>CDP events (messages without an id). Raised on the receive thread.</summary>
         public event Action<string, JObject> EventReceived;
 
+        /// <summary>Raised once on the receive thread when the connection ends unexpectedly (not via Dispose).</summary>
+        public event Action<Exception> Closed;
+
         public async Task ConnectAsync(Uri url)
         {
             await socket.ConnectAsync(url, cts.Token).ConfigureAwait(false);
@@ -79,6 +82,7 @@ namespace XRChromeWebview.Cdp
             {
                 foreach (var kv in pending)
                     if (pending.TryRemove(kv.Key, out var tcs)) tcs.TrySetException(e);
+                if (!cts.IsCancellationRequested) Closed?.Invoke(e);
             }
         }
 

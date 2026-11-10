@@ -18,13 +18,11 @@ namespace XRChromeWebview
 
     public sealed class CdpBackend : IBrowserBackend
     {
-#pragma warning disable 0067 // raised by later tickets
         public event Action LoadingStarted;
         public event Action Loaded;
         public event Action<string> TitleChanged;
         public event Action<string> UrlChanged;
         public event Action<string> Error;
-#pragma warning restore 0067
 
         readonly string endpoint;
         CdpClient page;
@@ -38,13 +36,18 @@ namespace XRChromeWebview
         }
 
         readonly BackendOptions options;
+        readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
         readonly ConcurrentQueue<byte[]> frames = new ConcurrentQueue<byte[]>();
 
         public Texture2D Texture { get; }
 
+        public bool IsConnected => connected;
+        volatile bool connected;
+
         /// <summary>Main-thread tick: decodes only the newest pending Frame into <see cref="Texture"/>.</summary>
         public void Pump()
         {
+            while (mainThread.TryDequeue(out var action)) action();
             byte[] newest = null;
             while (frames.TryDequeue(out var f)) newest = f;
             if (newest != null) Texture.LoadImage(newest);
@@ -52,9 +55,54 @@ namespace XRChromeWebview
 
         void OnEvent(string method, JObject p)
         {
-            if (method != "Page.screencastFrame") return;
-            frames.Enqueue(Convert.FromBase64String((string)p["data"]));
-            _ = AckAsync(page, (int)p["sessionId"]);
+            switch (method)
+            {
+                case "Page.screencastFrame":
+                    frames.Enqueue(Convert.FromBase64String((string)p["data"]));
+                    _ = AckAsync(page, (int)p["sessionId"]);
+                    break;
+                case "Page.frameStartedLoading":
+                    mainThread.Enqueue(() => LoadingStarted?.Invoke());
+                    break;
+                case "Page.loadEventFired":
+                    mainThread.Enqueue(() => Loaded?.Invoke());
+                    break;
+                case "Page.frameNavigated":
+                    if (p["frame"]["parentId"] == null) OnUrl((string)p["frame"]["url"]);
+                    break;
+                case "Target.targetInfoChanged":
+                    OnTitle((string)p["targetInfo"]["title"]);
+                    OnUrl((string)p["targetInfo"]["url"]);
+                    break;
+            }
+        }
+
+        // Receive-thread only; used to report each change once even when two CDP events carry it.
+        string lastTitle, lastUrl;
+
+        void OnTitle(string title)
+        {
+            if (title == null || title == lastTitle) return;
+            lastTitle = title;
+            mainThread.Enqueue(() => TitleChanged?.Invoke(title));
+        }
+
+        void OnUrl(string url)
+        {
+            if (url == null || url == lastUrl) return;
+            lastUrl = url;
+            mainThread.Enqueue(() => UrlChanged?.Invoke(url));
+        }
+
+        void OnClosed(Exception e)
+        {
+            connected = false;
+            mainThread.Enqueue(() => Error?.Invoke("Connection to Remote Browser lost: " + e.Message));
+        }
+
+        void RequireConnected()
+        {
+            if (!connected) throw new InvalidOperationException("Not connected to a Remote Browser.");
         }
 
         static async Task AckAsync(CdpClient client, int sessionId)
@@ -82,8 +130,10 @@ namespace XRChromeWebview
                 }
                 page = new CdpClient();
                 page.EventReceived += OnEvent;
+                page.Closed += OnClosed;
                 await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
                 await page.SendAsync("Page.enable").ConfigureAwait(false);
+                await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
                 await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
                 {
                     ["width"] = options.ViewportWidth,
@@ -99,6 +149,7 @@ namespace XRChromeWebview
                     ["maxWidth"] = options.ViewportWidth,
                     ["maxHeight"] = options.ViewportHeight,
                 }).ConfigureAwait(false);
+                connected = true;
             }
         }
 
@@ -115,12 +166,33 @@ namespace XRChromeWebview
             else UnityEngine.Object.DestroyImmediate(Texture);
         }
 
-        public void Navigate(string url) =>
+        public void Navigate(string url)
+        {
+            RequireConnected();
             _ = page.SendAsync("Page.navigate", new JObject { ["url"] = url });
+        }
 
-        public void Reload() => throw new NotImplementedException();
-        public void Back() => throw new NotImplementedException();
-        public void Forward() => throw new NotImplementedException();
+        public void Reload()
+        {
+            RequireConnected();
+            _ = page.SendAsync("Page.reload");
+        }
+
+        public void Back() { RequireConnected(); _ = StepHistoryAsync(-1); }
+        public void Forward() { RequireConnected(); _ = StepHistoryAsync(+1); }
+
+        async Task StepHistoryAsync(int delta)
+        {
+            try
+            {
+                var history = await page.SendAsync("Page.getNavigationHistory").ConfigureAwait(false);
+                var entries = (JArray)history["entries"];
+                int target = (int)history["currentIndex"] + delta;
+                if (target < 0 || target >= entries.Count) return;
+                await page.SendAsync("Page.navigateToHistoryEntry", new JObject { ["entryId"] = (int)entries[target]["id"] }).ConfigureAwait(false);
+            }
+            catch (Exception) { /* connection gone */ }
+        }
         public void PointerMove(Vector2 uv) => throw new NotImplementedException();
         public void PointerDown(Vector2 uv, PointerButton button) => throw new NotImplementedException();
         public void PointerUp(Vector2 uv, PointerButton button) => throw new NotImplementedException();

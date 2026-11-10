@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
@@ -142,6 +143,183 @@ namespace XRChromeWebview.Tests
             CollectionAssert.AreEqual(new[] { 7, 8, 9 }, acked);
             Assert.AreEqual(48, backend.Texture.width);
             Assert.AreEqual(24, backend.Texture.height);
+        }
+
+        [Test]
+        public void Reload_SendsPageReload()
+        {
+            Connect("page");
+
+            backend.Reload();
+
+            server.WaitForCount("Page.reload", 1);
+        }
+
+        void SetHistory(int currentIndex, params int[] entryIds) =>
+            server.SetReply("Page.getNavigationHistory", new JObject
+            {
+                ["currentIndex"] = currentIndex,
+                ["entries"] = new JArray(entryIds.Select(id => new JObject { ["id"] = id })),
+            });
+
+        [Test]
+        public void Back_NavigatesToThePreviousHistoryEntry()
+        {
+            Connect("page");
+            SetHistory(1, 10, 11, 12);
+
+            backend.Back();
+
+            server.WaitForCount("Page.navigateToHistoryEntry", 1);
+            Assert.AreEqual(10, (int)server.MessagesOf("Page.navigateToHistoryEntry")[0].Params["entryId"]);
+        }
+
+        [Test]
+        public void Forward_NavigatesToTheNextHistoryEntry()
+        {
+            Connect("page");
+            SetHistory(1, 10, 11, 12);
+
+            backend.Forward();
+
+            server.WaitForCount("Page.navigateToHistoryEntry", 1);
+            Assert.AreEqual(12, (int)server.MessagesOf("Page.navigateToHistoryEntry")[0].Params["entryId"]);
+        }
+
+        [Test]
+        public void BackAtFirstEntry_AndForwardAtLastEntry_DoNothing()
+        {
+            Connect("page");
+            SetHistory(0, 10);
+
+            backend.Back();
+            backend.Forward();
+
+            server.WaitForCount("Page.getNavigationHistory", 2);
+            Thread.Sleep(200);
+            Assert.AreEqual(0, server.MessagesOf("Page.navigateToHistoryEntry").Count);
+        }
+
+        [Test]
+        public void FrameStartedLoading_RaisesLoadingStartedOnPump_NotBefore()
+        {
+            Connect("page");
+            int raised = 0;
+            backend.LoadingStarted += () => raised++;
+
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "f" });
+            Thread.Sleep(200);
+            Assert.AreEqual(0, raised);
+            WaitForPumped(() => raised == 1);
+        }
+
+        void WaitForPumped(Func<bool> condition)
+        {
+            var end = DateTime.UtcNow.AddSeconds(5);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > end) Assert.Fail("Condition not met after Pump");
+                Thread.Sleep(10);
+                backend.Pump();
+            }
+        }
+
+        [Test]
+        public void LoadEventFired_RaisesLoaded()
+        {
+            Connect("page");
+            int raised = 0;
+            backend.Loaded += () => raised++;
+
+            server.EmitEvent("Page.loadEventFired", new JObject { ["timestamp"] = 1.0 });
+
+            WaitForPumped(() => raised == 1);
+        }
+
+        [Test]
+        public void TargetInfoChanged_RaisesTitleChangedAndUrlChanged()
+        {
+            Connect("page");
+            var titles = new System.Collections.Generic.List<string>();
+            var urls = new System.Collections.Generic.List<string>();
+            backend.TitleChanged += titles.Add;
+            backend.UrlChanged += urls.Add;
+
+            server.EmitEvent("Target.targetInfoChanged", new JObject
+            {
+                ["targetInfo"] = new JObject { ["title"] = "Example", ["url"] = "https://example.com/" },
+            });
+
+            WaitForPumped(() => titles.Count == 1 && urls.Count == 1);
+            Assert.AreEqual("Example", titles[0]);
+            Assert.AreEqual("https://example.com/", urls[0]);
+        }
+
+        [Test]
+        public void MainFrameNavigated_RaisesUrlChanged_SubframesDoNot()
+        {
+            Connect("page");
+            var urls = new System.Collections.Generic.List<string>();
+            backend.UrlChanged += urls.Add;
+
+            server.EmitEvent("Page.frameNavigated", new JObject
+            {
+                ["frame"] = new JObject { ["id"] = "child", ["parentId"] = "main", ["url"] = "https://ads.example/" },
+            });
+            server.EmitEvent("Page.frameNavigated", new JObject
+            {
+                ["frame"] = new JObject { ["id"] = "main", ["url"] = "https://example.com/next" },
+            });
+
+            WaitForPumped(() => urls.Count >= 1);
+            Thread.Sleep(100);
+            backend.Pump();
+            CollectionAssert.AreEqual(new[] { "https://example.com/next" }, urls);
+        }
+
+        [Test]
+        public void DroppedSocket_RaisesErrorOnPump_AndDisconnects()
+        {
+            Connect("page");
+            var errors = new System.Collections.Generic.List<string>();
+            backend.Error += errors.Add;
+            Assert.IsTrue(backend.IsConnected);
+
+            server.DropConnections();
+
+            WaitForPumped(() => errors.Count >= 1);
+            Thread.Sleep(100);
+            backend.Pump();
+            Assert.AreEqual(1, errors.Count);
+            Assert.IsNotEmpty(errors[0]);
+            Assert.IsFalse(backend.IsConnected);
+        }
+
+        [Test]
+        public void AfterDisconnect_CommandsFailFast()
+        {
+            Connect("page");
+            server.DropConnections();
+            WaitForPumped(() => !backend.IsConnected);
+
+            Assert.Throws<InvalidOperationException>(() => backend.Navigate("https://example.com/"));
+            Assert.Throws<InvalidOperationException>(() => backend.Reload());
+            Assert.Throws<InvalidOperationException>(() => backend.Back());
+            Assert.Throws<InvalidOperationException>(() => backend.Forward());
+        }
+
+        [Test]
+        public void Dispose_DoesNotRaiseError()
+        {
+            Connect("page");
+            int errors = 0;
+            backend.Error += _ => errors++;
+
+            backend.Dispose();
+            Thread.Sleep(200);
+            backend.Pump();
+
+            Assert.AreEqual(0, errors);
         }
     }
 }

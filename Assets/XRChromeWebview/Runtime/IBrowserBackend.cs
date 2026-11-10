@@ -12,6 +12,9 @@ namespace XRChromeWebview
     {
         Texture2D Texture { get; }
 
+        /// <summary>False once the connection to the Remote Browser is lost. There is no automatic reconnect; commands then throw <see cref="InvalidOperationException"/>.</summary>
+        bool IsConnected { get; }
+
         event Action LoadingStarted;
         event Action Loaded;
         event Action<string> TitleChanged;
