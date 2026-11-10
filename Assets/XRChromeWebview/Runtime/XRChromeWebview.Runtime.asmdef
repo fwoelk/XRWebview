@@ -2,7 +2,8 @@
     "name": "XRChromeWebview.Runtime",
     "rootNamespace": "XRChromeWebview",
     "references": [
-        "XRChromeWebview.Cdp"
+        "XRChromeWebview.Cdp",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
