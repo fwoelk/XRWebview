@@ -19,7 +19,9 @@ namespace XRChromeWebview.Editor
         public const string DefaultChromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
         static readonly List<ChromeLauncher> Active = new List<ChromeLauncher>();
-        static string PidFilePath => Path.Combine(Path.GetDirectoryName(UnityEngine.Application.dataPath), "Temp", "XRChromeWebview.chrome.pid");
+        static string PidDir => Path.Combine(Path.GetDirectoryName(UnityEngine.Application.dataPath), "Temp");
+        // One PID file per launcher, so every live launcher stays covered after a crash.
+        string PidFilePath => Path.Combine(PidDir, "XRChromeWebview.chrome." + ChromeLauncherLogic.ProfileMarker(profileDir) + ".pid");
 
         Process process;
         string profileDir;
@@ -54,21 +56,26 @@ namespace XRChromeWebview.Editor
             foreach (var a in new[] { "--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + profileDir,
                                       "--no-first-run", "--no-default-browser-check", "about:blank" })
                 psi.ArgumentList.Add(a);
-            process = Process.Start(psi);
-            // Drain output so Chrome never blocks on a full pipe.
-            process.OutputDataReceived += (_, __) => { };
-            process.ErrorDataReceived += (_, __) => { };
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            Directory.CreateDirectory(Path.GetDirectoryName(PidFilePath));
-            File.WriteAllText(PidFilePath, ChromeLauncherLogic.FormatPidFile(process.Id, profileDir));
-            Endpoint = "http://127.0.0.1:" + port;
-            Active.Add(this);
+            Active.Add(this); // registered before anything can fail, so Stop() always cleans up
+            try
+            {
+                process = Process.Start(psi);
+                // Drain output so Chrome never blocks on a full pipe.
+                process.OutputDataReceived += (_, __) => { };
+                process.ErrorDataReceived += (_, __) => { };
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                Directory.CreateDirectory(PidDir);
+                File.WriteAllText(PidFilePath, ChromeLauncherLogic.FormatPidFile(process.Id, profileDir));
+                Endpoint = "http://127.0.0.1:" + port;
 
-            if (!WaitUntilReady(timeoutMs))
+                if (!WaitUntilReady(timeoutMs))
+                    throw new TimeoutException("Chrome did not answer " + Endpoint + "/json/version within " + timeoutMs + " ms");
+            }
+            catch (Exception)
             {
                 Stop();
-                throw new TimeoutException("Chrome did not answer " + Endpoint + "/json/version within " + timeoutMs + " ms");
+                throw;
             }
         }
 
@@ -98,9 +105,9 @@ namespace XRChromeWebview.Editor
             try { process?.Dispose(); } catch (Exception) { }
             process = null;
             DeleteDir(profileDir);
+            try { File.Delete(PidFilePath); } catch (Exception) { }
             profileDir = null;
             Active.Remove(this);
-            if (Active.Count == 0) { try { File.Delete(PidFilePath); } catch (Exception) { } }
         }
 
         public void Dispose() => Stop();
@@ -110,18 +117,21 @@ namespace XRChromeWebview.Editor
             foreach (var l in Active.ToArray()) l.Stop();
         }
 
-        /// <summary>Kills Chrome processes of a previous (crashed) session, identified by its profile dir name.</summary>
+        /// <summary>Kills Chrome processes of a previous (crashed) session, identified by its profile dir name. Active launchers are left alone.</summary>
         public static void KillLeftovers()
         {
-            string path = PidFilePath;
-            if (!File.Exists(path)) return;
-            if (ChromeLauncherLogic.TryParsePidFile(File.ReadAllText(path), out _, out string dir))
+            if (!Directory.Exists(PidDir)) return;
+            foreach (string path in Directory.GetFiles(PidDir, "XRChromeWebview.chrome.*.pid"))
             {
-                // Matching on the command line (not the PID) makes PID reuse harmless.
-                KillByMarker(ChromeLauncherLogic.ProfileMarker(dir));
-                DeleteDir(dir);
+                if (ChromeLauncherLogic.TryParsePidFile(File.ReadAllText(path), out _, out string dir))
+                {
+                    if (Active.Exists(a => a.profileDir == dir)) continue;
+                    // Matching on the command line (not the PID) makes PID reuse harmless.
+                    KillByMarker(ChromeLauncherLogic.ProfileMarker(dir));
+                    DeleteDir(dir);
+                }
+                File.Delete(path);
             }
-            File.Delete(path);
         }
 
         // pkill -f matches the full command line, which includes --user-data-dir=<profile> for the main and helper processes.

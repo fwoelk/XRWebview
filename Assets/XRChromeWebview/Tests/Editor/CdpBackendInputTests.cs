@@ -36,6 +36,24 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void PointerMove_WhileButtonHeld_CarriesButtonsMask_AndNoneAfterRelease()
+        {
+            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Left);
+            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Right);
+            backend.PointerMove(new Vector2(0.6f, 0.5f));
+            backend.PointerUp(new Vector2(0.6f, 0.5f), PointerButton.Left);
+            backend.PointerUp(new Vector2(0.6f, 0.5f), PointerButton.Right);
+            backend.PointerMove(new Vector2(0.7f, 0.5f));
+
+            server.WaitForCount("Input.dispatchMouseEvent", 6);
+            var moves = server.MessagesOf("Input.dispatchMouseEvent").Where(m => (string)m.Params["type"] == "mouseMoved").ToList();
+            Assert.AreEqual(3, (int)moves[0].Params["buttons"]);
+            Assert.AreEqual("left", (string)moves[0].Params["button"]);
+            Assert.AreEqual(0, (int)moves[1].Params["buttons"]);
+            Assert.AreEqual("none", (string)moves[1].Params["button"]);
+        }
+
+        [Test]
         public void PointerDown_SendsMousePressedWithButtonAndClickCountOne()
         {
             backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Right);

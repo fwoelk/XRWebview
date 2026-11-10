@@ -25,7 +25,7 @@ namespace XRChromeWebview
 
         public IBrowserBackend Backend => backend;
 
-        async void Start()
+        async void OnEnable()
         {
             transform.localScale = new Vector3(height * viewportWidth / viewportHeight, height, 1f);
             string ep = !string.IsNullOrEmpty(endpoint) ? endpoint : EndpointProvider?.Invoke();

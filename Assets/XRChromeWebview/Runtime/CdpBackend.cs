@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -37,7 +38,7 @@ namespace XRChromeWebview
 
         readonly BackendOptions options;
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
-        readonly ConcurrentQueue<byte[]> frames = new ConcurrentQueue<byte[]>();
+        byte[] newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
 
@@ -48,8 +49,7 @@ namespace XRChromeWebview
         public void Pump()
         {
             while (mainThread.TryDequeue(out var action)) action();
-            byte[] newest = null;
-            while (frames.TryDequeue(out var f)) newest = f;
+            var newest = Interlocked.Exchange(ref newestFrame, null);
             if (newest != null) Texture.LoadImage(newest);
         }
 
@@ -58,7 +58,8 @@ namespace XRChromeWebview
             switch (method)
             {
                 case "Page.screencastFrame":
-                    frames.Enqueue(Convert.FromBase64String((string)p["data"]));
+                    var data = Convert.FromBase64String((string)p["data"]);
+                    Interlocked.Exchange(ref newestFrame, data);
                     _ = AckAsync(page, (int)p["sessionId"]);
                     break;
                 case "Page.frameStartedLoading":
@@ -105,6 +106,25 @@ namespace XRChromeWebview
             if (!connected) throw new InvalidOperationException("Not connected to a Remote Browser.");
         }
 
+        // Observes a command's outcome: CDP error replies and failed sends raise Error. Connection loss is reported once via OnClosed.
+        async Task Observe(Task<JObject> send)
+        {
+            try
+            {
+                var result = await send.ConfigureAwait(false);
+                string errorText = (string)result["errorText"]; // Page.navigate reports failures in its result
+                if (errorText != null) Fail(errorText);
+            }
+            catch (Exception e) { ReportFailure(e); }
+        }
+
+        void ReportFailure(Exception e)
+        {
+            if (!page.Ended) Fail(e.Message);
+        }
+
+        void Fail(string message) => mainThread.Enqueue(() => Error?.Invoke("Remote Browser command failed: " + message));
+
         static async Task AckAsync(CdpClient client, int sessionId)
         {
             try { await client.SendAsync("Page.screencastFrameAck", new JObject { ["sessionId"] = sessionId }).ConfigureAwait(false); }
@@ -131,6 +151,7 @@ namespace XRChromeWebview
                 page = new CdpClient();
                 page.EventReceived += OnEvent;
                 page.Closed += OnClosed;
+                page.EventHandlerFailed += e => mainThread.Enqueue(() => Error?.Invoke("Handling a Remote Browser event failed: " + e.Message));
                 await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
                 await page.SendAsync("Page.enable").ConfigureAwait(false);
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
@@ -149,6 +170,7 @@ namespace XRChromeWebview
                     ["maxWidth"] = options.ViewportWidth,
                     ["maxHeight"] = options.ViewportHeight,
                 }).ConfigureAwait(false);
+                if (disposed) { page.Dispose(); return; } // disposed while connecting
                 connected = true;
             }
         }
@@ -159,8 +181,11 @@ namespace XRChromeWebview
         async Task<JObject[]> ListTargets(HttpClient http) =>
             JArray.Parse(await http.GetStringAsync(endpoint + "/json").ConfigureAwait(false)).Cast<JObject>().ToArray();
 
+        volatile bool disposed;
+
         public void Dispose()
         {
+            disposed = true;
             page?.Dispose();
             if (Application.isPlaying) UnityEngine.Object.Destroy(Texture);
             else UnityEngine.Object.DestroyImmediate(Texture);
@@ -169,13 +194,13 @@ namespace XRChromeWebview
         public void Navigate(string url)
         {
             RequireConnected();
-            _ = page.SendAsync("Page.navigate", new JObject { ["url"] = url });
+            _ = Observe(page.SendAsync("Page.navigate", new JObject { ["url"] = url }));
         }
 
         public void Reload()
         {
             RequireConnected();
-            _ = page.SendAsync("Page.reload");
+            _ = Observe(page.SendAsync("Page.reload"));
         }
 
         public void Back() { RequireConnected(); _ = StepHistoryAsync(-1); }
@@ -191,7 +216,7 @@ namespace XRChromeWebview
                 if (target < 0 || target >= entries.Count) return;
                 await page.SendAsync("Page.navigateToHistoryEntry", new JObject { ["entryId"] = (int)entries[target]["id"] }).ConfigureAwait(false);
             }
-            catch (Exception) { /* connection gone */ }
+            catch (Exception e) { ReportFailure(e); }
         }
 
         JObject MouseEvent(string type, Vector2 uv) => new JObject
@@ -201,10 +226,18 @@ namespace XRChromeWebview
             ["y"] = (1 - uv.y) * options.ViewportHeight,
         };
 
+        // CDP buttons bitmask (left=1, right=2, middle=4) of the buttons currently held; main thread only.
+        int buttonsDown;
+
+        static int ButtonBit(PointerButton b) => b == PointerButton.Left ? 1 : b == PointerButton.Right ? 2 : 4;
+
         public void PointerMove(Vector2 uv)
         {
             RequireConnected();
-            _ = page.SendAsync("Input.dispatchMouseEvent", MouseEvent("mouseMoved", uv));
+            var e = MouseEvent("mouseMoved", uv);
+            e["buttons"] = buttonsDown;
+            e["button"] = buttonsDown == 0 ? "none" : (buttonsDown & 1) != 0 ? "left" : (buttonsDown & 4) != 0 ? "middle" : "right";
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
 
         // Multi-click tracking (main thread only): a press near the previous one within the window extends the click sequence.
@@ -224,18 +257,20 @@ namespace XRChromeWebview
             clickCount = repeat ? clickCount + 1 : 1;
             lastPressTick = now;
             lastPressPx = px;
+            buttonsDown |= ButtonBit(button);
             e["button"] = button.ToString().ToLowerInvariant();
             e["clickCount"] = clickCount;
-            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
 
         public void PointerUp(Vector2 uv, PointerButton button)
         {
             RequireConnected();
+            buttonsDown &= ~ButtonBit(button);
             var e = MouseEvent("mouseReleased", uv);
             e["button"] = button.ToString().ToLowerInvariant();
             e["clickCount"] = Math.Max(clickCount, 1);
-            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
         /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>
         public void Scroll(Vector2 uv, Vector2 delta)
@@ -244,12 +279,12 @@ namespace XRChromeWebview
             var e = MouseEvent("mouseWheel", uv);
             e["deltaX"] = delta.x;
             e["deltaY"] = delta.y;
-            _ = page.SendAsync("Input.dispatchMouseEvent", e);
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
         public void InsertText(string text)
         {
             RequireConnected();
-            _ = page.SendAsync("Input.insertText", new JObject { ["text"] = text });
+            _ = Observe(page.SendAsync("Input.insertText", new JObject { ["text"] = text }));
         }
         public void Key(BrowserKey key)
         {
@@ -283,7 +318,7 @@ namespace XRChromeWebview
                 await page.SendAsync("Input.dispatchKeyEvent", down).ConfigureAwait(false);
                 await page.SendAsync("Input.dispatchKeyEvent", up).ConfigureAwait(false);
             }
-            catch (Exception) { /* connection gone */ }
+            catch (Exception e) { ReportFailure(e); }
         }
     }
 }

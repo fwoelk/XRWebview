@@ -9,7 +9,7 @@ namespace XRChromeWebview
     /// Keyboard routing rule: text and Enter/Backspace/Tab go to the page while the pointer is over the Panel, or after the Panel was
     /// last clicked (a click anywhere else takes the focus away again).
     /// </summary>
-    [RequireComponent(typeof(BrowserPanel), typeof(Collider))]
+    [RequireComponent(typeof(BrowserPanel), typeof(MeshCollider))]
     public sealed class MouseKeyboardPanelInput : MonoBehaviour
     {
         [Tooltip("Camera that looks at the Panel. Empty: Camera.main.")]
@@ -18,7 +18,7 @@ namespace XRChromeWebview
         [SerializeField] float scrollPixelsPerUnit = 1f;
 
         BrowserPanel panel;
-        Collider panelCollider;
+        MeshCollider panelCollider;
         Vector2 lastUv;
         bool hovering;
         bool focused;
@@ -27,17 +27,36 @@ namespace XRChromeWebview
         void Awake()
         {
             panel = GetComponent<BrowserPanel>();
-            panelCollider = GetComponent<Collider>();
+            panelCollider = GetComponent<MeshCollider>();
         }
+
+        Keyboard subscribedKeyboard;
+        char highSurrogate;
 
         void OnEnable()
         {
-            if (Keyboard.current != null) Keyboard.current.onTextInput += OnTextInput;
+            Subscribe(Keyboard.current);
+            InputSystem.onDeviceChange += OnDeviceChange;
         }
 
         void OnDisable()
         {
-            if (Keyboard.current != null) Keyboard.current.onTextInput -= OnTextInput;
+            InputSystem.onDeviceChange -= OnDeviceChange;
+            Subscribe(null);
+        }
+
+        // Keyboards can appear later (or be replaced); always follow Keyboard.current.
+        void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (device is Keyboard) Subscribe(Keyboard.current);
+        }
+
+        void Subscribe(Keyboard keyboard)
+        {
+            if (subscribedKeyboard == keyboard) return;
+            if (subscribedKeyboard != null) subscribedKeyboard.onTextInput -= OnTextInput;
+            subscribedKeyboard = keyboard;
+            if (keyboard != null) keyboard.onTextInput += OnTextInput;
         }
 
         IBrowserBackend ConnectedBackend => panel.Backend is { IsConnected: true } b ? b : null;
@@ -103,7 +122,17 @@ namespace XRChromeWebview
         void OnTextInput(char c)
         {
             if (!(focused || hovering)) return;
-            var text = PanelInputMapping.FilterText(c.ToString());
+            // onTextInput delivers UTF-16 code units; send a surrogate pair as one string, never a lone surrogate.
+            string raw;
+            if (char.IsHighSurrogate(c)) { highSurrogate = c; return; }
+            if (char.IsLowSurrogate(c))
+            {
+                if (highSurrogate == 0) return;
+                raw = new string(new[] { highSurrogate, c });
+                highSurrogate = '\0';
+            }
+            else { highSurrogate = '\0'; raw = c.ToString(); }
+            var text = PanelInputMapping.FilterText(raw);
             if (text.Length > 0) ConnectedBackend?.InsertText(text);
         }
     }

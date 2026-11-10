@@ -23,12 +23,19 @@ namespace XRChromeWebview.Cdp
         readonly ConcurrentDictionary<int, TaskCompletionSource<JObject>> pending =
             new ConcurrentDictionary<int, TaskCompletionSource<JObject>>();
         int nextId;
+        volatile bool ended;
+
+        /// <summary>True once the connection is gone (lost or disposed); new requests then fail immediately.</summary>
+        public bool Ended => ended;
 
         /// <summary>CDP events (messages without an id). Raised on the receive thread.</summary>
         public event Action<string, JObject> EventReceived;
 
         /// <summary>Raised once on the receive thread when the connection ends unexpectedly (not via Dispose).</summary>
         public event Action<Exception> Closed;
+
+        /// <summary>Raised on the receive thread when an <see cref="EventReceived"/> subscriber throws; the connection stays up.</summary>
+        public event Action<Exception> EventHandlerFailed;
 
         public async Task ConnectAsync(Uri url)
         {
@@ -41,11 +48,25 @@ namespace XRChromeWebview.Cdp
             int id = Interlocked.Increment(ref nextId);
             var tcs = new TaskCompletionSource<JObject>(TaskCreationOptions.RunContinuationsAsynchronously);
             pending[id] = tcs;
+            // The receive loop sets 'ended' before draining 'pending', so either it fails this entry or we see the flag here.
+            if (ended)
+            {
+                pending.TryRemove(id, out _);
+                throw new CdpException("Connection closed");
+            }
             var json = new JObject { ["id"] = id, ["method"] = method, ["params"] = parameters ?? new JObject() }.ToString(Newtonsoft.Json.Formatting.None);
             var bytes = Encoding.UTF8.GetBytes(json);
-            await sendLock.WaitAsync(cts.Token).ConfigureAwait(false);
-            try { await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cts.Token).ConfigureAwait(false); }
-            finally { sendLock.Release(); }
+            try
+            {
+                await sendLock.WaitAsync(cts.Token).ConfigureAwait(false);
+                try { await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cts.Token).ConfigureAwait(false); }
+                finally { sendLock.Release(); }
+            }
+            catch (Exception)
+            {
+                pending.TryRemove(id, out _);
+                throw;
+            }
             return await tcs.Task.ConfigureAwait(false);
         }
 
@@ -68,7 +89,8 @@ namespace XRChromeWebview.Cdp
                     var msg = JObject.Parse(Encoding.UTF8.GetString(ms.ToArray()));
                     if (msg["id"] == null && msg["method"] != null)
                     {
-                        EventReceived?.Invoke((string)msg["method"], (msg["params"] as JObject) ?? new JObject());
+                        try { EventReceived?.Invoke((string)msg["method"], (msg["params"] as JObject) ?? new JObject()); }
+                        catch (Exception e) { EventHandlerFailed?.Invoke(e); }
                         continue;
                     }
                     if (msg["id"] != null && pending.TryRemove((int)msg["id"], out var tcs))
@@ -80,6 +102,7 @@ namespace XRChromeWebview.Cdp
             }
             catch (Exception e)
             {
+                ended = true;
                 foreach (var kv in pending)
                     if (pending.TryRemove(kv.Key, out var tcs)) tcs.TrySetException(e);
                 if (!cts.IsCancellationRequested) Closed?.Invoke(e);
@@ -88,6 +111,7 @@ namespace XRChromeWebview.Cdp
 
         public void Dispose()
         {
+            ended = true;
             cts.Cancel();
             socket.Dispose();
         }

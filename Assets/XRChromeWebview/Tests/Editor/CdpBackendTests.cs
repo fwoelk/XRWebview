@@ -309,6 +309,67 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void ThrowingEventHandler_DoesNotKillTheConnection_AndIsReported()
+        {
+            Connect("page");
+            var errors = new System.Collections.Generic.List<string>();
+            backend.Error += errors.Add;
+
+            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = "!!not base64!!", ["sessionId"] = 1 });
+            EmitFrame(2, 16, 16);
+
+            server.WaitForCount("Page.screencastFrameAck", 1);
+            WaitForPumped(() => errors.Count >= 1);
+            Assert.IsTrue(backend.IsConnected);
+            Assert.AreEqual(2, (int)server.MessagesOf("Page.screencastFrameAck")[0].Params["sessionId"]);
+        }
+
+        [Test]
+        public void CdpErrorReply_RaisesErrorOnPump()
+        {
+            Connect("page");
+            server.SetErrorReply("Page.reload", "boom");
+            var errors = new System.Collections.Generic.List<string>();
+            backend.Error += errors.Add;
+
+            backend.Reload();
+
+            WaitForPumped(() => errors.Count >= 1);
+            StringAssert.Contains("boom", errors[0]);
+        }
+
+        [Test]
+        public void NavigateErrorText_RaisesErrorOnPump()
+        {
+            Connect("page");
+            server.SetReply("Page.navigate", new JObject { ["errorText"] = "net::ERR_NAME_NOT_RESOLVED" });
+            var errors = new System.Collections.Generic.List<string>();
+            backend.Error += errors.Add;
+
+            backend.Navigate("https://nope.invalid/");
+
+            WaitForPumped(() => errors.Count >= 1);
+            StringAssert.Contains("ERR_NAME_NOT_RESOLVED", errors[0]);
+        }
+
+        [Test]
+        public void SendAfterConnectionEnded_FailsInsteadOfHanging()
+        {
+            Connect("page");
+            var client = new XRChromeWebview.Cdp.CdpClient();
+            var closed = new ManualResetEventSlim();
+            client.Closed += _ => closed.Set();
+            Wait(client.ConnectAsync(new Uri(server.Endpoint.Replace("http://", "ws://") + server.PageWebSocketPath("page-0"))));
+            server.DropConnections();
+            Assert.IsTrue(closed.Wait(5000));
+
+            var send = client.SendAsync("Page.enable");
+
+            Assert.Throws<AggregateException>(() => send.Wait(2000)); // a hang would time out and return false instead
+            client.Dispose();
+        }
+
+        [Test]
         public void Dispose_DoesNotRaiseError()
         {
             Connect("page");

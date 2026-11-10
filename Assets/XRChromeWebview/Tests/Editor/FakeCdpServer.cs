@@ -32,6 +32,7 @@ namespace XRChromeWebview.Tests
         readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
         WebSocket pageSocket;
         readonly Dictionary<string, JObject> replies = new Dictionary<string, JObject>();
+        readonly Dictionary<string, string> errorReplies = new Dictionary<string, string>();
         int createdCount;
 
         public string Endpoint { get; }
@@ -54,6 +55,9 @@ namespace XRChromeWebview.Tests
 
         /// <summary>Makes the fake answer <paramref name="method"/> with this result instead of an empty one.</summary>
         public void SetReply(string method, JObject result) { lock (gate) replies[method] = result; }
+
+        /// <summary>Makes the fake answer <paramref name="method"/> with a CDP error reply carrying this message.</summary>
+        public void SetErrorReply(string method, string message) { lock (gate) errorReplies[method] = message; }
 
         /// <summary>Simulates Chrome dying: abruptly closes every open WebSocket.</summary>
         public void DropConnections()
@@ -210,7 +214,12 @@ namespace XRChromeWebview.Tests
                         result["targetId"] = id;
                     }
                     lock (gate) if (replies.TryGetValue(method, out var custom)) result = (JObject)custom.DeepClone();
-                    await Send(ws, new JObject { ["id"] = msg["id"], ["result"] = result }.ToString()).ConfigureAwait(false);
+                    string error;
+                    lock (gate) errorReplies.TryGetValue(method, out error);
+                    var reply = error != null
+                        ? new JObject { ["id"] = msg["id"], ["error"] = new JObject { ["code"] = -32000, ["message"] = error } }
+                        : new JObject { ["id"] = msg["id"], ["result"] = result };
+                    await Send(ws, reply.ToString()).ConfigureAwait(false);
                 }
             }
             catch (WebSocketException) { /* client dropped */ }
