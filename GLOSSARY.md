@@ -27,3 +27,15 @@ _Avoid_: Resolution, screen size
 **Backend**:
 Whatever drives a Remote Browser on behalf of a Panel.
 _Avoid_: Driver, engine, provider
+
+**Pointer**:
+Where a Controller ray (or the mouse in the Editor) hits the Panel, expressed as a position on the Viewport.
+_Avoid_: Cursor, touch point
+
+**Controller ray**:
+The ray cast from a headset controller toward the Panel; its hit on the Panel produces a Pointer.
+_Avoid_: Laser, beam
+
+**Overlay**:
+Development-only statistics (decode time, frame rate, click-to-frame latency) drawn on the Panel.
+_Avoid_: HUD, debug UI
