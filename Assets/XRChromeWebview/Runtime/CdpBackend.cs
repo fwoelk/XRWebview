@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using XRChromeWebview.Cdp;
+
+namespace XRChromeWebview
+{
+    public sealed class BackendOptions
+    {
+        public int ViewportWidth = 1280;
+        public int ViewportHeight = 720;
+        public int JpegQuality = 70;
+    }
+
+    public sealed class CdpBackend : IBrowserBackend
+    {
+        public event Action LoadingStarted;
+        public event Action Loaded;
+        public event Action<string> TitleChanged;
+        public event Action<string> UrlChanged;
+        public event Action<string> Error;
+
+        readonly string endpoint;
+        CdpClient page;
+
+        /// <param name="endpoint">HTTP debug endpoint of the Remote Browser, e.g. http://127.0.0.1:9222</param>
+        public CdpBackend(string endpoint, BackendOptions options = null)
+        {
+            this.endpoint = endpoint.TrimEnd('/');
+            this.options = options ?? new BackendOptions();
+            Texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        }
+
+        readonly BackendOptions options;
+        readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
+        byte[] newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
+
+        public Texture2D Texture { get; }
+
+        public bool IsConnected => connected;
+        volatile bool connected;
+
+        /// <summary>Main-thread tick: decodes only the newest pending Frame into <see cref="Texture"/>.</summary>
+        public void Pump()
+        {
+            while (mainThread.TryDequeue(out var action)) action();
+            var newest = Interlocked.Exchange(ref newestFrame, null);
+            if (newest != null) Texture.LoadImage(newest);
+        }
+
+        void OnEvent(string method, JObject p)
+        {
+            switch (method)
+            {
+                case "Page.screencastFrame":
+                    var data = Convert.FromBase64String((string)p["data"]);
+                    Interlocked.Exchange(ref newestFrame, data);
+                    _ = AckAsync(page, (int)p["sessionId"]);
+                    break;
+                case "Page.frameStartedLoading":
+                    mainThread.Enqueue(() => LoadingStarted?.Invoke());
+                    break;
+                case "Page.loadEventFired":
+                    mainThread.Enqueue(() => Loaded?.Invoke());
+                    break;
+                case "Page.frameNavigated":
+                    if (p["frame"]["parentId"] == null) OnUrl((string)p["frame"]["url"]);
+                    break;
+                case "Target.targetInfoChanged":
+                    OnTitle((string)p["targetInfo"]["title"]);
+                    OnUrl((string)p["targetInfo"]["url"]);
+                    break;
+            }
+        }
+
+        // Receive-thread only; used to report each change once even when two CDP events carry it.
+        string lastTitle, lastUrl;
+
+        void OnTitle(string title)
+        {
+            if (title == null || title == lastTitle) return;
+            lastTitle = title;
+            mainThread.Enqueue(() => TitleChanged?.Invoke(title));
+        }
+
+        void OnUrl(string url)
+        {
+            if (url == null || url == lastUrl) return;
+            lastUrl = url;
+            mainThread.Enqueue(() => UrlChanged?.Invoke(url));
+        }
+
+        void OnClosed(Exception e)
+        {
+            connected = false;
+            mainThread.Enqueue(() => Error?.Invoke("Connection to Remote Browser lost: " + e.Message));
+        }
+
+        void RequireConnected()
+        {
+            if (!connected) throw new InvalidOperationException("Not connected to a Remote Browser.");
+        }
+
+        // Observes a command's outcome: CDP error replies and failed sends raise Error. Connection loss is reported once via OnClosed.
+        async Task Observe(Task<JObject> send)
+        {
+            try
+            {
+                var result = await send.ConfigureAwait(false);
+                string errorText = (string)result["errorText"]; // Page.navigate reports failures in its result
+                if (errorText != null) Fail(errorText);
+            }
+            catch (Exception e) { ReportFailure(e); }
+        }
+
+        void ReportFailure(Exception e)
+        {
+            if (!page.Ended) Fail(e.Message);
+        }
+
+        void Fail(string message) => mainThread.Enqueue(() => Error?.Invoke("Remote Browser command failed: " + message));
+
+        static async Task AckAsync(CdpClient client, int sessionId)
+        {
+            try { await client.SendAsync("Page.screencastFrameAck", new JObject { ["sessionId"] = sessionId }).ConfigureAwait(false); }
+            catch (Exception) { /* connection gone */ }
+        }
+
+        /// <summary>Attaches to the first page target, creating one if there is none.</summary>
+        public async Task ConnectAsync()
+        {
+            using (var http = new HttpClient())
+            {
+                var target = await FirstPage(http).ConfigureAwait(false);
+                if (target == null)
+                {
+                    var version = JObject.Parse(await http.GetStringAsync(endpoint + "/json/version").ConfigureAwait(false));
+                    using (var browser = new CdpClient())
+                    {
+                        await browser.ConnectAsync(new Uri((string)version["webSocketDebuggerUrl"])).ConfigureAwait(false);
+                        var created = await browser.SendAsync("Target.createTarget", new JObject { ["url"] = "about:blank" }).ConfigureAwait(false);
+                        string id = (string)created["targetId"];
+                        target = (await ListTargets(http).ConfigureAwait(false)).First(t => (string)t["id"] == id);
+                    }
+                }
+                page = new CdpClient();
+                page.EventReceived += OnEvent;
+                page.Closed += OnClosed;
+                page.EventHandlerFailed += e => mainThread.Enqueue(() => Error?.Invoke("Handling a Remote Browser event failed: " + e.Message));
+                await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
+                await page.SendAsync("Page.enable").ConfigureAwait(false);
+                await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
+                await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
+                {
+                    ["width"] = options.ViewportWidth,
+                    ["height"] = options.ViewportHeight,
+                    ["deviceScaleFactor"] = 1,
+                    ["mobile"] = false,
+                }).ConfigureAwait(false);
+                await page.SendAsync("Page.startScreencast", new JObject
+                {
+                    ["format"] = "jpeg",
+                    ["quality"] = options.JpegQuality,
+                    ["everyNthFrame"] = 1,
+                    ["maxWidth"] = options.ViewportWidth,
+                    ["maxHeight"] = options.ViewportHeight,
+                }).ConfigureAwait(false);
+                if (disposed) { page.Dispose(); return; } // disposed while connecting
+                connected = true;
+            }
+        }
+
+        async Task<JObject> FirstPage(HttpClient http) =>
+            (await ListTargets(http).ConfigureAwait(false)).FirstOrDefault(t => (string)t["type"] == "page");
+
+        async Task<JObject[]> ListTargets(HttpClient http) =>
+            JArray.Parse(await http.GetStringAsync(endpoint + "/json").ConfigureAwait(false)).Cast<JObject>().ToArray();
+
+        volatile bool disposed;
+
+        public void Dispose()
+        {
+            disposed = true;
+            page?.Dispose();
+            if (Application.isPlaying) UnityEngine.Object.Destroy(Texture);
+            else UnityEngine.Object.DestroyImmediate(Texture);
+        }
+
+        public void Navigate(string url)
+        {
+            RequireConnected();
+            _ = Observe(page.SendAsync("Page.navigate", new JObject { ["url"] = url }));
+        }
+
+        public void Reload()
+        {
+            RequireConnected();
+            _ = Observe(page.SendAsync("Page.reload"));
+        }
+
+        public void Back() { RequireConnected(); _ = StepHistoryAsync(-1); }
+        public void Forward() { RequireConnected(); _ = StepHistoryAsync(+1); }
+
+        async Task StepHistoryAsync(int delta)
+        {
+            try
+            {
+                var history = await page.SendAsync("Page.getNavigationHistory").ConfigureAwait(false);
+                var entries = (JArray)history["entries"];
+                int target = (int)history["currentIndex"] + delta;
+                if (target < 0 || target >= entries.Count) return;
+                await page.SendAsync("Page.navigateToHistoryEntry", new JObject { ["entryId"] = (int)entries[target]["id"] }).ConfigureAwait(false);
+            }
+            catch (Exception e) { ReportFailure(e); }
+        }
+
+        JObject MouseEvent(string type, Vector2 uv) => new JObject
+        {
+            ["type"] = type,
+            ["x"] = uv.x * options.ViewportWidth,
+            ["y"] = (1 - uv.y) * options.ViewportHeight,
+        };
+
+        // CDP buttons bitmask (left=1, right=2, middle=4) of the buttons currently held; main thread only.
+        int buttonsDown;
+
+        static int ButtonBit(PointerButton b) => b == PointerButton.Left ? 1 : b == PointerButton.Right ? 2 : 4;
+
+        public void PointerMove(Vector2 uv)
+        {
+            RequireConnected();
+            var e = MouseEvent("mouseMoved", uv);
+            e["buttons"] = buttonsDown;
+            e["button"] = buttonsDown == 0 ? "none" : (buttonsDown & 1) != 0 ? "left" : (buttonsDown & 4) != 0 ? "middle" : "right";
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+        }
+
+        // Multi-click tracking (main thread only): a press near the previous one within the window extends the click sequence.
+        const int MultiClickMs = 500;
+        const float MultiClickPx = 4f;
+        int clickCount;
+        int lastPressTick;
+        Vector2 lastPressPx;
+
+        public void PointerDown(Vector2 uv, PointerButton button)
+        {
+            RequireConnected();
+            var e = MouseEvent("mousePressed", uv);
+            var px = new Vector2((float)e["x"], (float)e["y"]);
+            int now = Environment.TickCount;
+            bool repeat = clickCount > 0 && now - lastPressTick <= MultiClickMs && (px - lastPressPx).magnitude <= MultiClickPx;
+            clickCount = repeat ? clickCount + 1 : 1;
+            lastPressTick = now;
+            lastPressPx = px;
+            buttonsDown |= ButtonBit(button);
+            e["button"] = button.ToString().ToLowerInvariant();
+            e["clickCount"] = clickCount;
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+        }
+
+        public void PointerUp(Vector2 uv, PointerButton button)
+        {
+            RequireConnected();
+            buttonsDown &= ~ButtonBit(button);
+            var e = MouseEvent("mouseReleased", uv);
+            e["button"] = button.ToString().ToLowerInvariant();
+            e["clickCount"] = Math.Max(clickCount, 1);
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+        }
+        /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>
+        public void Scroll(Vector2 uv, Vector2 delta)
+        {
+            RequireConnected();
+            var e = MouseEvent("mouseWheel", uv);
+            e["deltaX"] = delta.x;
+            e["deltaY"] = delta.y;
+            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+        }
+        public void InsertText(string text)
+        {
+            RequireConnected();
+            _ = Observe(page.SendAsync("Input.insertText", new JObject { ["text"] = text }));
+        }
+        public void Key(BrowserKey key)
+        {
+            RequireConnected();
+            string name; int vk; string text = null;
+            switch (key)
+            {
+                case BrowserKey.Enter: name = "Enter"; vk = 13; text = "\r"; break;
+                case BrowserKey.Backspace: name = "Backspace"; vk = 8; break;
+                case BrowserKey.Tab: name = "Tab"; vk = 9; break;
+                default: throw new ArgumentOutOfRangeException(nameof(key));
+            }
+            JObject KeyEvent(string type) => new JObject
+            {
+                ["type"] = type,
+                ["key"] = name,
+                ["code"] = name,
+                ["windowsVirtualKeyCode"] = vk,
+            };
+            // keyDown with text makes Chrome also generate the character (Enter); rawKeyDown only triggers the key action.
+            var down = KeyEvent(text != null ? "keyDown" : "rawKeyDown");
+            if (text != null) down["text"] = text;
+            _ = SendKeyAsync(down, KeyEvent("keyUp"));
+        }
+
+        // Sequential so Chrome sees keyDown before keyUp.
+        async Task SendKeyAsync(JObject down, JObject up)
+        {
+            try
+            {
+                await page.SendAsync("Input.dispatchKeyEvent", down).ConfigureAwait(false);
+                await page.SendAsync("Input.dispatchKeyEvent", up).ConfigureAwait(false);
+            }
+            catch (Exception e) { ReportFailure(e); }
+        }
+    }
+}
