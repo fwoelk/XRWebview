@@ -6,6 +6,9 @@
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
+[Rr]ecordings/
+.gradle/
+ExportedObj/
 .vs/
 .idea/
 .vscode/
@@ -20,6 +23,8 @@
 sysinfo.txt
 *.apk
 *.aab
+*.app
+.claude/settings.local.json
 *.unitypackage
 crashlytics-build.properties
 .DS_Store
