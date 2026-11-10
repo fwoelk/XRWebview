@@ -3,7 +3,8 @@
     "rootNamespace": "XRChromeWebview",
     "references": [
         "XRChromeWebview.Cdp",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.XR.Interaction.Toolkit"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
