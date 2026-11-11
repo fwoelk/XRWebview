@@ -42,6 +42,7 @@ namespace XRChromeWebview
         {
             transform.localScale = new Vector3(height * viewportWidth / viewportHeight, height, 1f);
             if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
+            if (GetComponent<PanelToolbar>() == null) PanelToolbar.Create(this);
             ShowMessage(null);
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
             if (string.IsNullOrEmpty(resolved))
