@@ -36,6 +36,26 @@ _Avoid_: Cursor, touch point
 The ray cast from a headset controller toward the Panel; its hit on the Panel produces a Pointer.
 _Avoid_: Laser, beam
 
+**Reticle**:
+The shape drawn on the Panel at the Pointer; its shape shows what a press would do there.
+_Avoid_: Cursor, crosshair
+
+**Hover target**:
+What the page reports is under the Pointer: something clickable, a text field, or nothing, plus a link's address.
+_Avoid_: Hovered element, target
+
+**Grab**:
+Holding the grip on the Panel so the page follows the Controller ray and scrolls.
+_Avoid_: Drag scroll, pan
+
+**Toolbar**:
+The strip above the Panel with Back, Forward, Reload and the page address.
+_Avoid_: Address bar, nav bar
+
+**Status Bar**:
+The strip below the Panel showing the connection state, page loading and a hovered link's address.
+_Avoid_: Footer, info bar
+
 **Overlay**:
 Development-only statistics (decode time, frame rate, click-to-frame latency) drawn on the Panel.
 _Avoid_: HUD, debug UI
