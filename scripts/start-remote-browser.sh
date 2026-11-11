@@ -1,14 +1,19 @@
 #!/bin/bash
 # Starts the Remote Browser (headless Chrome on this laptop) with a localhost-only
 # debugging port and a throwaway profile, and bridges that port to a USB-connected
-# Quest with `adb reverse`. Stops Chrome and removes the bridge on exit (incl. Ctrl-C).
+# Quest with `adb reverse`. While Chrome runs, the bridge is checked every few seconds
+# and set up again when it is gone (adb drops it when its server restarts or USB
+# reconnects). Stops Chrome and removes the bridge on exit (incl. Ctrl-C).
 #
-# Overrides: CHROME, ADB, PORT.
+# Overrides: CHROME, ADB, PORT, CHECK_SECONDS.
 set -u
 
 PORT="${PORT:-9222}"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
-ADB="${ADB:-/Applications/Unity/Hub/Editor/6000.5.6f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb}"
+CHECK_SECONDS="${CHECK_SECONDS:-3}"
+# Same adb as the Editor that builds the app: an adb of another version restarts the
+# adb server, which drops the bridge.
+ADB="${ADB:-/Applications/Unity/Hub/Editor/6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb}"
 
 [ -x "$CHROME" ] || { echo "Chrome not found: $CHROME" >&2; exit 1; }
 [ -x "$ADB" ] || { echo "adb not found: $ADB" >&2; exit 1; }
@@ -51,4 +56,12 @@ else
 fi
 echo "Remote Browser on http://127.0.0.1:$PORT (Ctrl-C to stop)."
 
-wait "$CHROME_PID"
+while kill -0 "$CHROME_PID" 2>/dev/null; do
+  # Background sleep plus wait, so Ctrl-C is handled at once.
+  sleep "$CHECK_SECONDS" & wait $!
+  if ! "$ADB" reverse --list 2>/dev/null | grep -q "tcp:$PORT tcp:$PORT"; then
+    "$ADB" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null 2>&1 \
+      && echo "adb reverse restored for tcp:$PORT; restart the app on the Quest if it lost the connection."
+  fi
+done
+echo "Chrome exited." >&2

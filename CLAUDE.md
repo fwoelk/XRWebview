@@ -36,7 +36,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - After editing scripts outside the Editor: `unity command script recompile`, then `script recompile_status`.
 - Other commands: `script eval --file/--code`, `console get/clear`, `editor.playmode start/stop`, `build run --target Android --output-path ... --confirm`, `build status`.
 - `build run` needs the Editor open. Batch-mode builds need it closed and an `--execute-method` entry point.
-- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.5.6f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`). Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
+- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `scripts/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 
