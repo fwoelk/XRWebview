@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace XRChromeWebview.Tests
 {
-    public class PanelCursorTests
+    public class PanelReticleTests
     {
         [Test]
         public void RingMesh_CoversTheRingFacingTheViewerOnTheNegativeZSide()
         {
-            var mesh = PanelCursor.RingMesh(0.5f, 1f, 8);
+            var mesh = PanelReticle.RingMesh(0.5f, 1f, 8);
             try
             {
                 Assert.AreEqual(16, mesh.vertexCount);
@@ -33,7 +33,7 @@ namespace XRChromeWebview.Tests
         [TestCase(ReticleShape.Grab)]
         public void ShapeMeshes_AreNonEmptyAndFaceTheViewer(ReticleShape shape)
         {
-            var (outline, accent, scale) = PanelCursor.ShapeMeshes(shape);
+            var (outline, accent, scale) = PanelReticle.ShapeMeshes(shape);
             try
             {
                 Assert.Greater(scale, 0f);

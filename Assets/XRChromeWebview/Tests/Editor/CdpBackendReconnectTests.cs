@@ -19,10 +19,12 @@ namespace XRChromeWebview.Tests
             server?.Dispose();
         }
 
-        void Connect()
+        void Connect(string mainFrameId = null)
         {
             states.Clear(); // NUnit shares one fixture instance across tests
             server = new FakeCdpServer("page");
+            if (mainFrameId != null)
+                server.SetReply("Page.getFrameTree", new JObject { ["frameTree"] = new JObject { ["frame"] = new JObject { ["id"] = mainFrameId } } });
             backend = new CdpBackend(server.Endpoint, new BackendOptions { ReconnectIntervalMs = 50 });
             backend.StateChanged += states.Add;
             Assert.AreEqual(ConnectionState.Connecting, backend.State);
@@ -104,6 +106,49 @@ namespace XRChromeWebview.Tests
 
             server.EmitEvent("Page.loadEventFired", new JObject { ["timestamp"] = 1.0 });
             WaitPumped(() => !backend.IsLoading);
+        }
+
+        [Test]
+        public void IsLoading_IgnoresSubFramesOfTheMainFrame()
+        {
+            Connect("main");
+
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "ad-iframe" });
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "main" }); // barrier: processed in order
+            WaitPumped(() => backend.IsLoading);
+            server.EmitEvent("Page.loadEventFired", new JObject { ["timestamp"] = 1.0 });
+            WaitPumped(() => !backend.IsLoading);
+
+            string url = null;
+            backend.UrlChanged += u => url = u;
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "ad-iframe" });
+            server.EmitEvent("Page.frameNavigated", new JObject { ["frame"] = new JObject { ["id"] = "main", ["url"] = "https://example.com/" } }); // barrier
+            WaitPumped(() => url != null);
+            Assert.IsFalse(backend.IsLoading, "a sub-frame starting to load must not show Loading");
+        }
+
+        [Test]
+        public void ConnectionLoss_ResetsTheHoverTarget()
+        {
+            Connect();
+            var hovers = new List<HoverTarget>();
+            backend.HoverTargetChanged += hovers.Add;
+
+            server.DropConnections();
+
+            WaitPumped(() => hovers.Count >= 1);
+            Assert.AreEqual(HoverKind.None, hovers[0].Kind);
+        }
+
+        [Test]
+        public void Reconnect_AsksThePageToReportTheHoverTargetAgain()
+        {
+            Connect();
+            server.DropConnections();
+            WaitPumped(() => states.Count >= 3);
+
+            Assert.AreEqual(2, server.MessagesOf("Runtime.evaluate").Count);
+            StringAssert.Contains("__xrRehover", (string)server.MessagesOf("Runtime.evaluate")[1].Params["expression"]);
         }
 
         [Test]

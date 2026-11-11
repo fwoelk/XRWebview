@@ -15,6 +15,15 @@ namespace XRChromeWebview
         /// <summary>False once the connection to the Remote Browser is lost. There is no automatic reconnect; commands then throw <see cref="InvalidOperationException"/>.</summary>
         bool IsConnected { get; }
 
+        /// <summary>Connecting until the first connect, Lost after a drop until the automatic reconnect succeeds. Updated when the Backend is pumped.</summary>
+        ConnectionState State { get; }
+
+        /// <summary>True from the start of a page load until its load event. Updated when the Backend is pumped.</summary>
+        bool IsLoading { get; }
+
+        /// <summary>Raised when <see cref="State"/> changes.</summary>
+        event Action<ConnectionState> StateChanged;
+
         event Action LoadingStarted;
         event Action Loaded;
         event Action<string> TitleChanged;

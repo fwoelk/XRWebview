@@ -19,7 +19,7 @@ namespace XRChromeWebview
         [Tooltip("Pitch of the opened keyboard towards the head, in degrees.")]
         [SerializeField] float openTilt = 20f;
 
-        KeyboardTarget target = KeyboardTarget.Page;
+        readonly KeyboardTargetTracker target = new KeyboardTargetTracker();
 
         void Awake()
         {
@@ -33,7 +33,11 @@ namespace XRChromeWebview
             toggleAction.performed += OnTogglePressed;
             toggleAction.Enable();
             PanelToolbar.AddressClicked += OpenForAddress;
-            if (panel != null) panel.EditableFocusChanged += OnPageFocusChanged;
+            if (panel != null)
+            {
+                panel.EditableFocusChanged += OnPageFocusChanged;
+                panel.PagePressed += OnPagePressed;
+            }
             keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
             keyboard.onClosed.AddListener(OnKeyboardClosed);
             keyboard.onKeyPressed.AddListener(OnKeyPressed);
@@ -47,7 +51,11 @@ namespace XRChromeWebview
             toggleAction.performed -= OnTogglePressed;
             toggleAction.Disable();
             PanelToolbar.AddressClicked -= OpenForAddress;
-            if (panel != null) panel.EditableFocusChanged -= OnPageFocusChanged;
+            if (panel != null)
+            {
+                panel.EditableFocusChanged -= OnPageFocusChanged;
+                panel.PagePressed -= OnPagePressed;
+            }
             if (keyboard != null)
             {
                 keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
@@ -56,22 +64,28 @@ namespace XRChromeWebview
             }
         }
 
-        // Leaving the URL field (keyboard closed) returns typing to the page.
-        void OnKeyboardClosed(KeyboardTextEventArgs _) => target = KeyboardTarget.Page;
+        // Leaving the URL field (keyboard closed, a click on the page, a page field gaining or losing focus) returns typing to the page.
+        void OnKeyboardClosed(KeyboardTextEventArgs _) => target.LeftAddress();
+
+        void OnPagePressed() => target.LeftAddress();
 
         /// <summary>Opens the keyboard with the current address editable; submitting loads it (or searches) instead of typing into the page.</summary>
         public void OpenForAddress(string currentAddress)
         {
             if (keyboard.isOpen) keyboard.Close();
-            Toggle();
-            target = KeyboardTarget.Address;
+            PlaceInFrontOfHead();
+            target.AddressRequested(); // after Close(), whose closed event returns the target to the page
             keyboard.Open(currentAddress ?? string.Empty);
         }
 
         void OnTogglePressed(InputAction.CallbackContext _) => Apply(KeyboardVisibility.OnToggle(keyboard.isOpen));
 
         // The keyboard follows text-field focus on the page; A still toggles it by hand.
-        void OnPageFocusChanged(bool focused) => Apply(KeyboardVisibility.OnPageFocus(focused, keyboard.isOpen, target));
+        void OnPageFocusChanged(bool focused)
+        {
+            Apply(KeyboardVisibility.OnPageFocus(focused, keyboard.isOpen, target.Target));
+            target.LeftAddress();
+        }
 
         void Apply(KeyboardAction action)
         {
@@ -79,7 +93,7 @@ namespace XRChromeWebview
             else if (action == KeyboardAction.OpenForPage)
             {
                 if (keyboard.isOpen) keyboard.Close();
-                target = KeyboardTarget.Page;
+                target.LeftAddress();
                 Toggle();
             }
         }
@@ -87,7 +101,12 @@ namespace XRChromeWebview
         public void Toggle()
         {
             if (keyboard.isOpen) { keyboard.Close(); return; }
+            PlaceInFrontOfHead();
+            keyboard.OpenCleared();
+        }
 
+        void PlaceInFrontOfHead()
+        {
             var head = Camera.main != null ? Camera.main.transform : null;
             if (head != null)
             {
@@ -98,13 +117,12 @@ namespace XRChromeWebview
                     head.position + flatForward * openOffset.x + Vector3.up * openOffset.y,
                     yaw * Quaternion.Euler(openTilt, 0f, 0f));
             }
-            keyboard.OpenCleared();
         }
 
         void OnTextSubmitted(KeyboardTextEventArgs args)
         {
             if (panel == null || !panel.TryGetConnectedBackend(out var backend)) return;
-            KeyboardSubmit.Submit(backend, args.keyboardText, target);
+            KeyboardSubmit.Submit(backend, args.keyboardText, target.Target);
         }
     }
 }

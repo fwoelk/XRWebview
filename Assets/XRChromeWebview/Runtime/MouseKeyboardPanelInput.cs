@@ -22,6 +22,7 @@ namespace XRChromeWebview
         Vector2 lastUv;
         bool hovering;
         bool focused;
+        PanelReticle reticle;
         readonly bool[] pressed = new bool[3];
 
         void Awake()
@@ -43,6 +44,8 @@ namespace XRChromeWebview
         {
             InputSystem.onDeviceChange -= OnDeviceChange;
             Subscribe(null);
+            if (reticle != null) reticle.Hide(this);
+            panel.PointerOver = false;
         }
 
         // Keyboards can appear later (or be replaced); always follow Keyboard.current.
@@ -86,6 +89,11 @@ namespace XRChromeWebview
             Button(mouse.middleButton, PointerButton.Middle, backend);
             Button(mouse.rightButton, PointerButton.Right, backend);
 
+            panel.PointerState = pressed[0] || pressed[1] || pressed[2] ? PointerState.Pressed : PointerState.Idle;
+            if (reticle == null) reticle = PanelReticle.GetOrCreate(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
+            if (hovering) reticle.Show(this, lastUv, PointerFeedback.Reticle(panel.PointerState, panel.Hover));
+            else reticle.Hide(this);
+
             var scroll = mouse.scroll.ReadValue();
             if (hovering && scroll != Vector2.zero)
                 backend.Scroll(lastUv, PanelInputMapping.ScrollDelta(scroll, scrollPixelsPerUnit));
@@ -110,6 +118,7 @@ namespace XRChromeWebview
                 {
                     pressed[i] = true;
                     backend.PointerDown(lastUv, button);
+                    panel.NotifyPagePressed();
                 }
             }
             // Release is sent even when the pointer left the Panel, so the page never keeps a stuck button.

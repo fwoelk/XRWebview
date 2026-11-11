@@ -34,6 +34,11 @@ namespace XRChromeWebview
         /// <summary>The page reports a text field gaining (true) or losing (false) focus. Survives Backend recreation.</summary>
         public event Action<bool> EditableFocusChanged;
 
+        /// <summary>The user pressed on the page (not the Toolbar); raised by the pointing inputs.</summary>
+        public event Action PagePressed;
+
+        public void NotifyPagePressed() => PagePressed?.Invoke();
+
         /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
         public bool PointerOver { get; set; }
         public PointerState PointerState { get; set; }

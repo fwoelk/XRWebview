@@ -74,6 +74,27 @@ namespace XRChromeWebview.Tests
             Assert.AreEqual(HoverKind.None, hovers[2].Kind);
         }
 
+        [TestCase("javascript:alert(1)")]
+        [TestCase("data:text/html,x")]
+        [TestCase("Connected - download the update now")]
+        [TestCase("https://example.com/a\nb")]
+        public void BindingCall_Hover_DropsLinksThatAreNotWebOrFileAddresses(string link)
+        {
+            Call(HoverHighlight.BindingName, new JObject { ["type"] = "hover", ["kind"] = "clickable", ["link"] = link }.ToString());
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.Clickable, hovers[0].Kind);
+            Assert.IsNull(hovers[0].Link);
+        }
+
+        [Test]
+        public void BindingCall_Hover_CapsTheLinkLength()
+        {
+            Call(HoverHighlight.BindingName, new JObject { ["type"] = "hover", ["kind"] = "clickable", ["link"] = "https://example.com/" + new string('a', 5000) }.ToString());
+            WaitPumped(() => hovers.Count == 1);
+            Assert.LessOrEqual(hovers[0].Link.Length, 300);
+            StringAssert.StartsWith("https://example.com/", hovers[0].Link);
+        }
+
         [Test]
         public void BindingCall_Focus_RaisesEditableFocusChanged()
         {
