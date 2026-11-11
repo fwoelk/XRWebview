@@ -4,6 +4,7 @@
     "references": [
         "XRChromeWebview.Runtime",
         "Unity.InputSystem",
+        "Unity.TextMeshPro",
         "Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard"
     ],
     "includePlatforms": [],

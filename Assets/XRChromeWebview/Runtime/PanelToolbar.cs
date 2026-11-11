@@ -13,6 +13,9 @@ namespace XRChromeWebview
     {
         static readonly Color Idle = new Color(0.16f, 0.17f, 0.2f), Hover = new Color(0.1f, 0.55f, 0.65f), Pressed = new Color(1f, 0.55f, 0.1f);
 
+        /// <summary>Raised with the current address when the URL field is clicked; the Spatial Keyboard listens and opens for address entry.</summary>
+        public static event System.Action<string> AddressClicked;
+
         BrowserPanel panel;
         ToolbarLayout layout;
         readonly Material[] materials = new Material[5];
@@ -123,6 +126,7 @@ namespace XRChromeWebview
 
         void Activate(ToolbarItem item)
         {
+            if (item == ToolbarItem.Address) { AddressClicked?.Invoke(address); return; }
             if (!panel.TryGetConnectedBackend(out var backend)) return;
             switch (item)
             {
