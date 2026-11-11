@@ -55,7 +55,9 @@ namespace XRChromeWebview
 #if UNITY_EDITOR || DEBUG
             overlay = PanelOverlay.Attach(this, session);
 #endif
-            session.Error += msg => { if (!ShuttingDown) Fail(msg); };
+            statusBar = StatusBar.Attach(this, session);
+            // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
+            session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
             GetComponent<Renderer>().material.mainTexture = session.Texture;
             try
             {
@@ -92,8 +94,12 @@ namespace XRChromeWebview
         PanelOverlay overlay;
 #endif
 
+        StatusBar statusBar;
+
         void OnDisable()
         {
+            if (statusBar != null) Destroy(statusBar.gameObject);
+            statusBar = null;
 #if UNITY_EDITOR || DEBUG
             if (overlay != null) Destroy(overlay.gameObject);
             overlay = null;
