@@ -44,6 +44,8 @@ namespace XRChromeWebview
         public event Action<string> TitleChanged;
         public event Action<string> UrlChanged;
         public event Action<string> Error;
+        public event Action<HoverTarget> HoverTargetChanged;
+        public event Action<bool> EditableFocusChanged;
 
         /// <summary>Raised from <see cref="Pump"/> when <see cref="State"/> changes.</summary>
         public event Action<ConnectionState> StateChanged;
@@ -128,6 +130,9 @@ namespace XRChromeWebview
                     }
                     _ = AckAsync(page, (int)p["sessionId"]);
                     break;
+                case "Runtime.bindingCalled":
+                    if ((string)p["name"] == HoverHighlight.BindingName) OnPageReport((string)p["payload"]);
+                    break;
                 case "Page.frameStartedLoading":
                     mainThread.Enqueue(() => { IsLoading = true; LoadingStarted?.Invoke(); });
                     break;
@@ -140,6 +145,31 @@ namespace XRChromeWebview
                 case "Target.targetInfoChanged":
                     OnTitle((string)p["targetInfo"]["title"]);
                     OnUrl((string)p["targetInfo"]["url"]);
+                    break;
+            }
+        }
+
+        void OnPageReport(string payload)
+        {
+            JObject report;
+            try { report = JObject.Parse(payload ?? ""); }
+            catch (Exception) { return; } // the page script is ours, but any page can call the binding
+            switch ((string)report["type"])
+            {
+                case "hover":
+                    HoverKind kind;
+                    switch ((string)report["kind"])
+                    {
+                        case "clickable": kind = HoverKind.Clickable; break;
+                        case "textField": kind = HoverKind.TextField; break;
+                        default: kind = HoverKind.None; break;
+                    }
+                    var target = new HoverTarget(kind, (string)report["link"]);
+                    mainThread.Enqueue(() => HoverTargetChanged?.Invoke(target));
+                    break;
+                case "focus":
+                    bool editable = (bool?)report["editable"] ?? false;
+                    mainThread.Enqueue(() => EditableFocusChanged?.Invoke(editable));
                     break;
             }
         }
@@ -247,6 +277,8 @@ namespace XRChromeWebview
                 page.EventHandlerFailed += e => mainThread.Enqueue(() => Error?.Invoke("Handling a Remote Browser event failed: " + e.Message));
                 await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
                 await page.SendAsync("Page.enable").ConfigureAwait(false);
+                await page.SendAsync("Runtime.enable").ConfigureAwait(false); // bindingCalled needs the Runtime domain
+                await page.SendAsync("Runtime.addBinding", new JObject { ["name"] = HoverHighlight.BindingName }).ConfigureAwait(false);
                 await page.SendAsync("Page.addScriptToEvaluateOnNewDocument", new JObject { ["source"] = HoverHighlight.Script }).ConfigureAwait(false);
                 await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = HoverHighlight.Script }).ConfigureAwait(false);
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);

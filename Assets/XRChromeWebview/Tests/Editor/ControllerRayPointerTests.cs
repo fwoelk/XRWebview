@@ -173,5 +173,20 @@ namespace XRChromeWebview.Tests
             Assert.AreEqual(Vector2.zero, p.Step(true, B, true, true).Drag);
             Assert.IsFalse(p.Step(true, B, false, false).Up);
         }
+
+        [Test]
+        public void Current_ReportsIdlePressedDraggingAndGrabbing()
+        {
+            var p = new ControllerRayPointer();
+            Assert.AreEqual(PointerState.Idle, p.Current);
+            p.Step(true, A, true, false);
+            Assert.AreEqual(PointerState.Pressed, p.Current);
+            p.Step(true, B, true, false);
+            Assert.AreEqual(PointerState.Dragging, p.Current);
+            p.Step(true, B, false, false);
+            Assert.AreEqual(PointerState.Idle, p.Current);
+            p.Step(true, B, false, true);
+            Assert.AreEqual(PointerState.Grabbing, p.Current);
+        }
     }
 }

@@ -21,6 +21,12 @@ namespace XRChromeWebview
         event Action<string> UrlChanged;
         event Action<string> Error;
 
+        /// <summary>What the page reports under the Pointer; raised only when it changes.</summary>
+        event Action<HoverTarget> HoverTargetChanged;
+
+        /// <summary>The page reports an editable element gaining (true) or losing (false) focus.</summary>
+        event Action<bool> EditableFocusChanged;
+
         void Navigate(string url);
         void Reload();
         void Back();

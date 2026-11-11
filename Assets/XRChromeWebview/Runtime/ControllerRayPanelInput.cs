@@ -62,6 +62,7 @@ namespace XRChromeWebview
             grabAction.Disable();
             scrollAction.Disable();
             if (cursor != null) cursor.Hide();
+            if (panel != null) panel.PointerOver = false;
         }
 
         void Update()
@@ -81,7 +82,9 @@ namespace XRChromeWebview
             if (step.Drag != Vector2.zero) backend.Scroll(step.Uv, PanelInputMapping.DragScroll(step.Drag, panel.ViewportSize));
 
             if (cursor == null) cursor = PanelCursor.Create(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
-            if (hit) cursor.Show(uv, pointer.Pressed);
+            panel.PointerOver = hit;
+            panel.PointerState = pointer.Current;
+            if (hit) cursor.Show(uv, PointerFeedback.Reticle(pointer.Current, panel.Hover));
             else cursor.Hide();
 
             if (hit && !pointer.Pressed)
