@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using NUnit.Framework;
+using UnityEngine;
+using XRChromeWebview.Editor;
+
+namespace XRChromeWebview.Tests
+{
+    /// <summary>Runs the injected page script in the real Editor Chrome against a small test page. Skipped when Chrome is not installed.</summary>
+    public class HoverReportRealChromeTests
+    {
+        const string Page = @"<!doctype html><html><body style='margin:0;font:20px sans-serif'>
+<a href='https://example.com/target' style='position:absolute;left:100px;top:100px;width:200px;height:50px;display:block'>link</a>
+<button style='position:absolute;left:100px;top:200px;width:200px;height:50px'>button</button>
+<input type='text' style='position:absolute;left:100px;top:300px;width:200px;height:50px;box-sizing:border-box'>
+<div style='position:absolute;left:100px;top:400px;width:200px;height:50px'>plain text</div>
+</body></html>";
+
+        ChromeLauncher launcher;
+        CdpBackend backend;
+        readonly List<HoverTarget> hovers = new List<HoverTarget>();
+        readonly List<bool> focuses = new List<bool>();
+        bool loaded;
+
+        [SetUp]
+        public void SetUp()
+        {
+            if (!File.Exists(ChromeLauncher.DefaultChromePath)) Assert.Ignore("Chrome is not installed at " + ChromeLauncher.DefaultChromePath);
+            hovers.Clear();
+            focuses.Clear();
+            loaded = false;
+            launcher = ChromeLauncher.Launch();
+            backend = new CdpBackend(launcher.Endpoint);
+            backend.HoverTargetChanged += hovers.Add;
+            backend.EditableFocusChanged += focuses.Add;
+            backend.Loaded += () => loaded = true;
+            Assert.IsTrue(backend.ConnectAsync().Wait(10000));
+            backend.Navigate("data:text/html," + Uri.EscapeDataString(Page));
+            WaitPumped(() => loaded);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            backend?.Dispose();
+            launcher?.Dispose();
+        }
+
+        void WaitPumped(Func<bool> condition)
+        {
+            var end = DateTime.UtcNow.AddSeconds(10);
+            while (true)
+            {
+                backend.Pump();
+                if (condition()) return;
+                if (DateTime.UtcNow > end) Assert.Fail("Condition not met");
+                Thread.Sleep(10);
+            }
+        }
+
+        // Centre of a 1280x720 Viewport box starting at (x, y), as Panel texture coordinates.
+        static Vector2 Uv(float x, float y) => new Vector2((x + 100f) / 1280f, 1f - (y + 25f) / 720f);
+
+        [Test]
+        public void PageReports_HoverTargetAndFocus_ForLinkButtonTextFieldAndPlainText()
+        {
+            backend.PointerMove(Uv(100, 100));
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.Clickable, hovers[0].Kind);
+            Assert.AreEqual("https://example.com/target", hovers[0].Link);
+
+            backend.PointerMove(Uv(100, 200));
+            WaitPumped(() => hovers.Count == 2);
+            Assert.AreEqual(HoverKind.Clickable, hovers[1].Kind);
+            Assert.IsNull(hovers[1].Link);
+
+            backend.PointerMove(Uv(100, 300));
+            WaitPumped(() => hovers.Count == 3);
+            Assert.AreEqual(HoverKind.TextField, hovers[2].Kind);
+
+            backend.PointerDown(Uv(100, 300), PointerButton.Left);
+            backend.PointerUp(Uv(100, 300), PointerButton.Left);
+            WaitPumped(() => focuses.Count == 1);
+            Assert.IsTrue(focuses[0]);
+
+            backend.PointerMove(Uv(100, 400));
+            WaitPumped(() => hovers.Count == 4);
+            Assert.AreEqual(HoverKind.None, hovers[3].Kind);
+
+            backend.PointerDown(Uv(100, 400), PointerButton.Left);
+            backend.PointerUp(Uv(100, 400), PointerButton.Left);
+            WaitPumped(() => focuses.Count == 2);
+            Assert.IsFalse(focuses[1]);
+
+            // Reports are sent on change only: moving within the same Hover target adds nothing.
+            backend.PointerMove(Uv(110, 400));
+            Thread.Sleep(300);
+            backend.Pump();
+            Assert.AreEqual(4, hovers.Count);
+        }
+    }
+}

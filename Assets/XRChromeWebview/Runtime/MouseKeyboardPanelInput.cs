@@ -81,6 +81,7 @@ namespace XRChromeWebview
                 }
             }
 
+            panel.PointerOver = hovering;
             Button(mouse.leftButton, PointerButton.Left, backend);
             Button(mouse.middleButton, PointerButton.Middle, backend);
             Button(mouse.rightButton, PointerButton.Right, backend);

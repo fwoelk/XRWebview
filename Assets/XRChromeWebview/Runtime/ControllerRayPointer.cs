@@ -56,6 +56,11 @@ namespace XRChromeWebview
         /// <summary>True while the trigger or grip holds the page or a click.</summary>
         public bool Pressed => state == State.Pending || state == State.MouseDrag || state == State.Grab;
 
+        /// <summary>The Pointer state as the feedback module sees it.</summary>
+        public PointerState Current => state == State.Pending ? PointerState.Pressed
+            : state == State.MouseDrag ? PointerState.Dragging
+            : state == State.Grab ? PointerState.Grabbing : PointerState.Idle;
+
         /// <summary>True while the grip holds the page.</summary>
         public bool Grabbing => state == State.Grab;
 

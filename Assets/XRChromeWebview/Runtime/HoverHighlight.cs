@@ -5,8 +5,11 @@ namespace XRChromeWebview
     /// (cyan for things to click, green for text fields). DevTools overlays are not part of screencast Frames, so the
     /// outline is drawn by the page itself.
     /// </summary>
-    static class HoverHighlight
+    public static class HoverHighlight
     {
+        /// <summary>CDP binding (<c>Runtime.addBinding</c>) through which the script reports hover and focus changes as JSON.</summary>
+        public const string BindingName = "xrReport";
+
         public const string Script = @"(() => {
   if (window.__xrHoverHighlight) return;
   window.__xrHoverHighlight = true;
@@ -25,6 +28,15 @@ namespace XRChromeWebview
     return null;
   };
   let pressed = false;
+  // Report changes of the Hover target and of editable focus to Unity, only when they change.
+  let last = '';
+  const report = (o) => { if (typeof window.xrReport === 'function') window.xrReport(JSON.stringify(o)); };
+  const reportHover = (kind, link) => {
+    const key = kind + '|' + (link || '');
+    if (key === last) return;
+    last = key;
+    report({ type: 'hover', kind: kind, link: link || null });
+  };
   const show = (el, color) => {
     if (!box.isConnected && document.documentElement) document.documentElement.appendChild(box);
     const r = el.getBoundingClientRect();
@@ -35,12 +47,24 @@ namespace XRChromeWebview
   };
   const update = (e) => {
     const t = e.target && e.target.closest ? e.target : null;
-    if (!t) { box.style.display = 'none'; return; }
+    if (!t) { box.style.display = 'none'; reportHover('none'); return; }
     const field = t.closest(textField);
-    if (field) { show(field, '#3cff6e'); return; }
+    if (field) { show(field, '#3cff6e'); reportHover('textField'); return; }
     const el = t.closest(clickable) || pointerAncestor(t);
+    const a = t.closest('a[href]');
     if (el) show(el, '#19e6ff'); else box.style.display = 'none';
+    reportHover(el ? 'clickable' : 'none', el && a ? a.href : null);
   };
+  let editable = false;
+  const focusChanged = () => {
+    const a = document.activeElement;
+    const now = !!a && (a.isContentEditable || (a.matches && a.matches(textField)));
+    if (now === editable) return;
+    editable = now;
+    report({ type: 'focus', editable: now });
+  };
+  addEventListener('focusin', focusChanged, true);
+  addEventListener('focusout', () => setTimeout(focusChanged, 0), true);
   addEventListener('mousemove', update, true);
   addEventListener('mousedown', (e) => { pressed = true; update(e); }, true);
   addEventListener('mouseup', (e) => { pressed = false; update(e); }, true);

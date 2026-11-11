@@ -25,5 +25,28 @@ namespace XRChromeWebview.Tests
             }
             finally { Object.DestroyImmediate(mesh); }
         }
+
+        [TestCase(ReticleShape.Ring)]
+        [TestCase(ReticleShape.FilledRing)]
+        [TestCase(ReticleShape.IBeam)]
+        [TestCase(ReticleShape.Pressed)]
+        [TestCase(ReticleShape.Grab)]
+        public void ShapeMeshes_AreNonEmptyAndFaceTheViewer(ReticleShape shape)
+        {
+            var (outline, accent, scale) = PanelCursor.ShapeMeshes(shape);
+            try
+            {
+                Assert.Greater(scale, 0f);
+                foreach (var mesh in new[] { outline, accent })
+                {
+                    var v = mesh.vertices;
+                    var t = mesh.triangles;
+                    Assert.Greater(t.Length, 0);
+                    for (int i = 0; i < t.Length; i += 3)
+                        Assert.LessOrEqual(Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).z, 1e-6f, shape + " triangle " + i / 3);
+                }
+            }
+            finally { Object.DestroyImmediate(outline); Object.DestroyImmediate(accent); }
+        }
     }
 }

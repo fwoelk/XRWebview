@@ -28,6 +28,16 @@ namespace XRChromeWebview
 
         public IBrowserBackend Backend => backend;
 
+        /// <summary>What the page reports under the Pointer.</summary>
+        public HoverTarget Hover { get; private set; }
+
+        /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
+        public bool PointerOver { get; set; }
+        public PointerState PointerState { get; set; }
+
+        /// <summary>The address of the link under the Pointer, or null.</summary>
+        public string HoverLink => PointerOver ? PointerFeedback.StatusLink(PointerState, Hover) : null;
+
         /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
         public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
 
@@ -56,6 +66,7 @@ namespace XRChromeWebview
             overlay = PanelOverlay.Attach(this, session);
 #endif
             statusBar = StatusBar.Attach(this, session);
+            session.HoverTargetChanged += h => Hover = h;
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
             session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
             GetComponent<Renderer>().material.mainTexture = session.Texture;
@@ -106,6 +117,7 @@ namespace XRChromeWebview
 #endif
             backend?.Dispose();
             backend = null;
+            Hover = HoverTarget.None;
         }
     }
 }
