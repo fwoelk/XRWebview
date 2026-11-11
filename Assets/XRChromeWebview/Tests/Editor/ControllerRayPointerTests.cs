@@ -9,6 +9,8 @@ namespace XRChromeWebview.Tests
         static readonly Vector2 B = new Vector2(0.5f, 0.5f);
         static readonly Vector2 Jitter = new Vector2(0.255f, 0.745f); // within the default drag threshold of A
 
+        const float Dt = 0.016f;
+
         [Test]
         public void Hover_MovesPointerOnlyWhenTheHitChanges()
         {
@@ -52,18 +54,81 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void TriggerHeldAndMoved_GrabsThePageWithoutClicking()
+        public void TriggerHeldAndMoved_IsAMouseDragFromThePressPoint()
         {
             var p = new ControllerRayPointer();
             p.Step(true, A, true, false);
             var first = p.Step(true, B, true, false);
-            Assert.AreEqual(B - A, first.Drag);
-            Assert.IsTrue(first.Move); Assert.IsFalse(first.Down);
+            Assert.IsTrue(first.Down); Assert.AreEqual(A, first.PressUv);
+            Assert.IsTrue(first.Move); Assert.AreEqual(B, first.Uv);
+            Assert.AreEqual(Vector2.zero, first.Drag); // trigger never scrolls
+            Assert.IsFalse(p.Grabbing); Assert.IsTrue(p.Pressed);
             var next = new Vector2(0.5f, 0.4f);
-            Assert.AreEqual(next - B, p.Step(true, next, true, false).Drag);
+            var held = p.Step(true, next, true, false);
+            Assert.IsTrue(held.Move && !held.Down && !held.Up); Assert.AreEqual(next, held.Uv);
+            Assert.AreEqual(Vector2.zero, held.Drag);
             var release = p.Step(true, next, false, false);
-            Assert.IsFalse(release.Down || release.Up); Assert.AreEqual(Vector2.zero, release.Drag);
+            Assert.IsTrue(release.Up); Assert.IsFalse(release.Down); Assert.AreEqual(next, release.Uv);
             Assert.IsFalse(p.Pressed);
+        }
+
+        [Test]
+        public void TriggerDragOffThePanel_StopsMovingAndReleasesAtTheLastPanelPoint()
+        {
+            var p = new ControllerRayPointer();
+            p.Step(true, A, true, false);
+            p.Step(true, B, true, false);
+            Assert.IsFalse(p.Step(false, default, true, false).Move);
+            var release = p.Step(false, default, false, false);
+            Assert.IsTrue(release.Up); Assert.AreEqual(B, release.Uv);
+        }
+
+        [Test]
+        public void GripRelease_WhileMoving_KeepsSlidingAndSlowsDown()
+        {
+            var p = new ControllerRayPointer();
+            var uv = A;
+            p.Step(true, uv, false, true, Dt);
+            for (int i = 0; i < 5; i++) { uv += new Vector2(0, -0.01f); p.Step(true, uv, false, true, Dt); }
+            Assert.IsTrue(p.Grabbing);
+            var first = p.Step(true, uv, false, false, Dt);
+            Assert.IsFalse(p.Pressed); Assert.IsFalse(first.Down || first.Up);
+            Assert.Less(first.Drag.y, 0f);
+            var second = p.Step(true, uv, false, false, Dt);
+            Assert.Less(second.Drag.y, 0f);
+            Assert.Less(Mathf.Abs(second.Drag.y), Mathf.Abs(first.Drag.y));
+            Vector2 last = second.Drag;
+            for (int i = 0; i < 600 && last != Vector2.zero; i++) last = p.Step(true, uv, false, false, Dt).Drag;
+            Assert.AreEqual(Vector2.zero, last); // it comes to rest
+        }
+
+        [Test]
+        public void GripRelease_WhileStill_DoesNotSlide()
+        {
+            var p = new ControllerRayPointer();
+            p.Step(true, A, false, true, Dt);
+            p.Step(true, B, false, true, Dt);
+            for (int i = 0; i < 30; i++) p.Step(true, B, false, true, Dt);
+            Assert.AreEqual(Vector2.zero, p.Step(true, B, false, false, Dt).Drag);
+        }
+
+        [Test]
+        public void Momentum_StopsOnNewGripOrTriggerPress()
+        {
+            foreach (bool byGrip in new[] { true, false })
+            {
+                var p = new ControllerRayPointer();
+                var uv = A;
+                p.Step(true, uv, false, true, Dt);
+                for (int i = 0; i < 5; i++) { uv += new Vector2(0, -0.01f); p.Step(true, uv, false, true, Dt); }
+                p.Step(true, uv, false, false, Dt);
+                Assert.Less(p.Step(true, uv, false, false, Dt).Drag.y, 0f);
+                var stop = p.Step(true, uv, !byGrip, byGrip, Dt);
+                Assert.AreEqual(Vector2.zero, stop.Drag);
+                Assert.AreEqual(Vector2.zero, p.Step(true, uv, !byGrip, byGrip, Dt).Drag);
+                p.Step(true, uv, false, false, Dt);
+                Assert.AreEqual(Vector2.zero, p.Step(true, uv, false, false, Dt).Drag);
+            }
         }
 
         [Test]
@@ -71,7 +136,7 @@ namespace XRChromeWebview.Tests
         {
             var p = new ControllerRayPointer();
             var press = p.Step(true, A, false, true);
-            Assert.IsTrue(p.Pressed); Assert.AreEqual(Vector2.zero, press.Drag);
+            Assert.IsTrue(p.Pressed); Assert.IsTrue(p.Grabbing); Assert.AreEqual(Vector2.zero, press.Drag);
             Assert.AreEqual(Jitter - A, p.Step(true, Jitter, false, true).Drag); // no threshold for the grip
             var release = p.Step(true, Jitter, false, false);
             Assert.IsFalse(release.Down || release.Up);

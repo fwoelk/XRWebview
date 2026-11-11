@@ -8,7 +8,7 @@ namespace XRChromeWebview
 {
     /// <summary>
     /// Drives a <see cref="BrowserPanel"/> from one XRI controller ray (Near-Far Interactor): where the ray ends on the Panel
-    /// becomes the Pointer, a right trigger tap clicks, holding trigger or grip and moving the ray drags the page to scroll it,
+    /// becomes the Pointer, a right trigger tap clicks, holding the trigger and moving the ray is a mouse drag, holding the grip grabs and scrolls the page,
     /// and the right thumbstick scrolls too. Buttons are read from own actions so they do not depend on the sample's
     /// interactor bindings. Uses the same Backend pointer calls as <see cref="MouseKeyboardPanelInput"/>.
     /// </summary>
@@ -72,9 +72,9 @@ namespace XRChromeWebview
             bool hit = interactor.TryGetCurveEndPoint(out var end) != EndPointType.None
                 && PanelInputMapping.TryPanelUv(panel.transform.InverseTransformPoint(end), out uv);
 
-            var step = pointer.Step(hit, uv, selectAction.IsPressed(), grabAction.IsPressed());
+            var step = pointer.Step(hit, uv, selectAction.IsPressed(), grabAction.IsPressed(), Time.deltaTime);
+            if (step.Down) backend.PointerDown(step.PressUv, PointerButton.Left);
             if (step.Move) backend.PointerMove(step.Uv);
-            if (step.Down) backend.PointerDown(step.Uv, PointerButton.Left);
             if (step.Up) backend.PointerUp(step.Uv, PointerButton.Left);
             if (step.Drag != Vector2.zero) backend.Scroll(step.Uv, PanelInputMapping.DragScroll(step.Drag, panel.ViewportSize));
 
