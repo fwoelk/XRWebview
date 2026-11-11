@@ -23,6 +23,7 @@ namespace XRChromeWebview
         string address = "";
         IBrowserBackend subscribedTo;
         ControllerRayPanelInput rayInput;
+        readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
         ToolbarItem pressedItem;
         bool wasDown;
         readonly InputAction selectAction = new InputAction("Toolbar Select", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
@@ -112,6 +113,13 @@ namespace XRChromeWebview
                 pressedItem = ToolbarItem.None;
             }
             wasDown = down;
+            var cues = cueTracker.Step(item != ToolbarItem.None, down && pressedItem != ToolbarItem.None ? PointerState.Pressed : PointerState.Idle, new HoverTarget(HoverKind.Clickable, null));
+            if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None)
+            {
+                var c = layout.Center(item != ToolbarItem.None ? item : pressedItem);
+                var s = transform.localScale;
+                FeedbackOutput.Instance.Play(cues, transform.TransformPoint(new Vector3(c.x / s.x, c.y / s.y, 0f)));
+            }
             for (var i = ToolbarItem.Back; i <= ToolbarItem.Address; i++)
                 materials[(int)i].color = i == pressedItem && down ? Pressed : i == item ? Hover : Idle;
 
