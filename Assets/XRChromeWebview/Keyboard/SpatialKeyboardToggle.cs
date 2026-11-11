@@ -33,6 +33,7 @@ namespace XRChromeWebview
             toggleAction.performed += OnTogglePressed;
             toggleAction.Enable();
             PanelToolbar.AddressClicked += OpenForAddress;
+            if (panel != null) panel.EditableFocusChanged += OnPageFocusChanged;
             keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
             keyboard.onClosed.AddListener(OnKeyboardClosed);
         }
@@ -42,6 +43,7 @@ namespace XRChromeWebview
             toggleAction.performed -= OnTogglePressed;
             toggleAction.Disable();
             PanelToolbar.AddressClicked -= OpenForAddress;
+            if (panel != null) panel.EditableFocusChanged -= OnPageFocusChanged;
             if (keyboard != null)
             {
                 keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
@@ -61,7 +63,21 @@ namespace XRChromeWebview
             keyboard.Open(currentAddress ?? string.Empty);
         }
 
-        void OnTogglePressed(InputAction.CallbackContext _) => Toggle();
+        void OnTogglePressed(InputAction.CallbackContext _) => Apply(KeyboardVisibility.OnToggle(keyboard.isOpen));
+
+        // The keyboard follows text-field focus on the page; A still toggles it by hand.
+        void OnPageFocusChanged(bool focused) => Apply(KeyboardVisibility.OnPageFocus(focused, keyboard.isOpen, target));
+
+        void Apply(KeyboardAction action)
+        {
+            if (action == KeyboardAction.Close) keyboard.Close();
+            else if (action == KeyboardAction.OpenForPage)
+            {
+                if (keyboard.isOpen) keyboard.Close();
+                target = KeyboardTarget.Page;
+                Toggle();
+            }
+        }
 
         public void Toggle()
         {
