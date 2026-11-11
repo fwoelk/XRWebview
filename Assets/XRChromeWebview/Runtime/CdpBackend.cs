@@ -196,6 +196,8 @@ namespace XRChromeWebview
                 page.EventHandlerFailed += e => mainThread.Enqueue(() => Error?.Invoke("Handling a Remote Browser event failed: " + e.Message));
                 await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
                 await page.SendAsync("Page.enable").ConfigureAwait(false);
+                await page.SendAsync("Page.addScriptToEvaluateOnNewDocument", new JObject { ["source"] = HoverHighlight.Script }).ConfigureAwait(false);
+                await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = HoverHighlight.Script }).ConfigureAwait(false);
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
                 await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
                 {

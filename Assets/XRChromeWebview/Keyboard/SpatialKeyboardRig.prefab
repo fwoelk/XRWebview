@@ -57,7 +57,7 @@ MonoBehaviour:
     m_SingletonActionBindings:
     - m_Name: 
       m_Id: bfb4c0c5-2d90-450b-b480-277b05622275
-      m_Path: <XRController>{LeftHand}/primaryButton
+      m_Path: <XRController>{RightHand}/primaryButton
       m_Interactions: 
       m_Processors: 
       m_Groups: 

@@ -129,7 +129,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: XRChromeWebview.Runtime::XRChromeWebview.BrowserPanel
   endpoint: http://127.0.0.1:9222
   useEditorChrome: 1
-  startUrl: https://example.com
+  startUrl: https://wikipedia.com
   viewportWidth: 1280
   viewportHeight: 720
   height: 1

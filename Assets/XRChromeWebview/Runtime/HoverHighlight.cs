@@ -1,0 +1,50 @@
+namespace XRChromeWebview
+{
+    /// <summary>
+    /// Script injected into every page of the Remote Browser: outlines the link, button or text field under the Pointer
+    /// (cyan for things to click, green for text fields). DevTools overlays are not part of screencast Frames, so the
+    /// outline is drawn by the page itself.
+    /// </summary>
+    static class HoverHighlight
+    {
+        public const string Script = @"(() => {
+  if (window.__xrHoverHighlight) return;
+  window.__xrHoverHighlight = true;
+  const box = document.createElement('div');
+  Object.assign(box.style, {
+    position: 'fixed', pointerEvents: 'none', zIndex: '2147483647', display: 'none', boxSizing: 'border-box',
+    borderRadius: '6px', boxShadow: '0 0 0 2px rgba(0,0,0,0.7)'
+  });
+  const textField = 'textarea,[contenteditable=""""],[contenteditable=true],[role=textbox],[role=searchbox],[role=combobox],' +
+    'input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=password],input[type=number],input[type=tel]';
+  const clickable = 'a,button,input,select,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=option],[onclick],[tabindex]:not([tabindex=""-1""])';
+  // Elements made clickable by script often only show it through the pointer cursor.
+  const pointerAncestor = (el) => {
+    for (let n = el; n && n !== document.body && n.nodeType === 1; n = n.parentElement)
+      if (getComputedStyle(n).cursor === 'pointer') return n;
+    return null;
+  };
+  let pressed = false;
+  const show = (el, color) => {
+    if (!box.isConnected && document.documentElement) document.documentElement.appendChild(box);
+    const r = el.getBoundingClientRect();
+    Object.assign(box.style, {
+      display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+      border: '4px solid ' + color, background: color + (pressed ? '66' : '33')
+    });
+  };
+  const update = (e) => {
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) { box.style.display = 'none'; return; }
+    const field = t.closest(textField);
+    if (field) { show(field, '#3cff6e'); return; }
+    const el = t.closest(clickable) || pointerAncestor(t);
+    if (el) show(el, '#19e6ff'); else box.style.display = 'none';
+  };
+  addEventListener('mousemove', update, true);
+  addEventListener('mousedown', (e) => { pressed = true; update(e); }, true);
+  addEventListener('mouseup', (e) => { pressed = false; update(e); }, true);
+  addEventListener('scroll', () => { box.style.display = 'none'; }, true);
+})();";
+    }
+}

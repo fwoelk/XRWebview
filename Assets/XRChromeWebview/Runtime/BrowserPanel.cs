@@ -17,7 +17,7 @@ namespace XRChromeWebview
         [SerializeField] string endpoint = "http://127.0.0.1:9222";
         [Tooltip("In the Editor, launch and use the Editor Chrome instead of the endpoint above. Untick to point the Editor at the start script's Chrome.")]
         [SerializeField] bool useEditorChrome = true;
-        [SerializeField] string startUrl = "https://example.com";
+        [SerializeField] string startUrl = "https://wikipedia.com";
         [SerializeField] int viewportWidth = 1280;
         [SerializeField] int viewportHeight = 720;
         [Tooltip("World height of the Panel in meters; the width follows the Viewport aspect ratio.")]
@@ -27,6 +27,9 @@ namespace XRChromeWebview
         PanelMessage panelMessage;
 
         public IBrowserBackend Backend => backend;
+
+        /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
+        public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
 
         /// <summary>The Backend if it exists and is connected.</summary>
         public bool TryGetConnectedBackend(out IBrowserBackend connected)
@@ -38,6 +41,7 @@ namespace XRChromeWebview
         async void OnEnable()
         {
             transform.localScale = new Vector3(height * viewportWidth / viewportHeight, height, 1f);
+            if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
             ShowMessage(null);
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
             if (string.IsNullOrEmpty(resolved))

@@ -13,7 +13,7 @@ namespace XRChromeWebview
         [SerializeField] XRKeyboard keyboard;
         [Tooltip("Optional. Found in the scene when empty.")]
         [SerializeField] BrowserPanel panel;
-        [SerializeField] InputAction toggleAction = new InputAction("Toggle Spatial Keyboard", InputActionType.Button, "<XRController>{LeftHand}/primaryButton");
+        [SerializeField] InputAction toggleAction = new InputAction("Toggle Spatial Keyboard", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
         [Tooltip("Where the keyboard opens, relative to the head (yaw only): metres ahead, metres below eye level.")]
         [SerializeField] Vector2 openOffset = new Vector2(0.7f, -0.4f);
         [Tooltip("Pitch of the opened keyboard towards the head, in degrees.")]
