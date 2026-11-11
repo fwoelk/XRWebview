@@ -19,6 +19,8 @@ namespace XRChromeWebview
         [Tooltip("Pitch of the opened keyboard towards the head, in degrees.")]
         [SerializeField] float openTilt = 20f;
 
+        KeyboardTarget target = KeyboardTarget.Page;
+
         void Awake()
         {
             if (keyboard == null) keyboard = GetComponentInChildren<XRKeyboard>(true);
@@ -30,14 +32,33 @@ namespace XRChromeWebview
         {
             toggleAction.performed += OnTogglePressed;
             toggleAction.Enable();
+            PanelToolbar.AddressClicked += OpenForAddress;
             keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
+            keyboard.onClosed.AddListener(OnKeyboardClosed);
         }
 
         void OnDisable()
         {
             toggleAction.performed -= OnTogglePressed;
             toggleAction.Disable();
-            if (keyboard != null) keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
+            PanelToolbar.AddressClicked -= OpenForAddress;
+            if (keyboard != null)
+            {
+                keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
+                keyboard.onClosed.RemoveListener(OnKeyboardClosed);
+            }
+        }
+
+        // Leaving the URL field (keyboard closed) returns typing to the page.
+        void OnKeyboardClosed(KeyboardTextEventArgs _) => target = KeyboardTarget.Page;
+
+        /// <summary>Opens the keyboard with the current address editable; submitting loads it (or searches) instead of typing into the page.</summary>
+        public void OpenForAddress(string currentAddress)
+        {
+            if (keyboard.isOpen) keyboard.Close();
+            Toggle();
+            target = KeyboardTarget.Address;
+            keyboard.Open(currentAddress ?? string.Empty);
         }
 
         void OnTogglePressed(InputAction.CallbackContext _) => Toggle();
@@ -62,7 +83,7 @@ namespace XRChromeWebview
         void OnTextSubmitted(KeyboardTextEventArgs args)
         {
             if (panel == null || !panel.TryGetConnectedBackend(out var backend)) return;
-            KeyboardSubmit.Submit(backend, args.keyboardText);
+            KeyboardSubmit.Submit(backend, args.keyboardText, target);
         }
     }
 }
