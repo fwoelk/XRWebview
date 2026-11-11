@@ -16,7 +16,11 @@ namespace XRChromeWebview
         public int ViewportWidth = 1280;
         public int ViewportHeight = 720;
         public int JpegQuality = 70;
+        /// <summary>Pause between attempts to re-establish a lost connection.</summary>
+        public int ReconnectIntervalMs = 3000;
     }
+
+    public enum ConnectionState { Connecting, Connected, Lost }
 
     /// <summary>Timing of one decoded Frame. Seconds are on the <see cref="Stopwatch"/> clock.</summary>
     public readonly struct FrameTiming
@@ -40,6 +44,9 @@ namespace XRChromeWebview
         public event Action<string> TitleChanged;
         public event Action<string> UrlChanged;
         public event Action<string> Error;
+
+        /// <summary>Raised from <see cref="Pump"/> when <see cref="State"/> changes.</summary>
+        public event Action<ConnectionState> StateChanged;
 
         /// <summary>Raised from <see cref="Pump"/> after each Frame decode (only the newest pending Frame is decoded).</summary>
         public event Action<FrameTiming> FrameDecoded;
@@ -70,6 +77,23 @@ namespace XRChromeWebview
 
         public bool IsConnected => connected;
         volatile bool connected;
+
+        /// <summary>Connecting until the first connect, Lost after a drop until the automatic reconnect succeeds. Updated in <see cref="Pump"/>.</summary>
+        public ConnectionState State { get; private set; } = ConnectionState.Connecting;
+
+        /// <summary>True from the start of a page load until its load event. Updated in <see cref="Pump"/>.</summary>
+        public bool IsLoading { get; private set; }
+
+        void SetState(ConnectionState state)
+        {
+            mainThread.Enqueue(() =>
+            {
+                if (state != ConnectionState.Connected) IsLoading = false;
+                if (State == state) return;
+                State = state;
+                StateChanged?.Invoke(state);
+            });
+        }
 
         /// <summary>Main-thread tick: decodes only the newest pending Frame into <see cref="Texture"/>.</summary>
         public void Pump()
@@ -105,10 +129,10 @@ namespace XRChromeWebview
                     _ = AckAsync(page, (int)p["sessionId"]);
                     break;
                 case "Page.frameStartedLoading":
-                    mainThread.Enqueue(() => LoadingStarted?.Invoke());
+                    mainThread.Enqueue(() => { IsLoading = true; LoadingStarted?.Invoke(); });
                     break;
                 case "Page.loadEventFired":
-                    mainThread.Enqueue(() => Loaded?.Invoke());
+                    mainThread.Enqueue(() => { IsLoading = false; Loaded?.Invoke(); });
                     break;
                 case "Page.frameNavigated":
                     if (p["frame"]["parentId"] == null) OnUrl((string)p["frame"]["url"]);
@@ -139,9 +163,35 @@ namespace XRChromeWebview
 
         void OnClosed(Exception e)
         {
+            bool wasConnected = connected;
             connected = false;
+            if (!wasConnected || disposed) return; // a failed reconnect attempt, or a connect that never completed
+            SetState(ConnectionState.Lost);
             mainThread.Enqueue(() => Error?.Invoke("Connection to Remote Browser lost: " + e.Message));
+            _ = ReconnectAsync();
         }
+
+        // Retries every ReconnectIntervalMs until connected or disposed.
+        async Task ReconnectAsync()
+        {
+            while (!disposed)
+            {
+                await Task.Delay(options.ReconnectIntervalMs).ConfigureAwait(false);
+                if (disposed) return;
+                try
+                {
+                    page?.Dispose();
+                    await ConnectAsync().ConfigureAwait(false);
+                    // A restarted Chrome shows a blank page; bring back what the user was looking at.
+                    if (connected && connectedTargetUrl == "about:blank" && !string.IsNullOrEmpty(lastUrl) && lastUrl != "about:blank")
+                        Navigate(lastUrl);
+                    if (connected) return;
+                }
+                catch (Exception) { /* Remote Browser still unreachable; try again */ }
+            }
+        }
+
+        string connectedTargetUrl;
 
         void RequireConnected()
         {
@@ -190,6 +240,7 @@ namespace XRChromeWebview
                         target = (await ListTargets(http).ConfigureAwait(false)).First(t => (string)t["id"] == id);
                     }
                 }
+                connectedTargetUrl = (string)target["url"];
                 page = new CdpClient();
                 page.EventReceived += OnEvent;
                 page.Closed += OnClosed;
@@ -216,6 +267,7 @@ namespace XRChromeWebview
                 }).ConfigureAwait(false);
                 if (disposed) { page.Dispose(); return; } // disposed while connecting
                 connected = true;
+                SetState(ConnectionState.Connected);
             }
         }
 
