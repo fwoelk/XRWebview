@@ -27,6 +27,7 @@ namespace XRChromeWebview
         [SerializeField] float rayLength = 30f;
 
         readonly ControllerRayPointer pointer = new ControllerRayPointer();
+        readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
         PanelCursor cursor;
 
         public NearFarInteractor Interactor => interactor;
@@ -84,6 +85,8 @@ namespace XRChromeWebview
             if (cursor == null) cursor = PanelCursor.Create(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
             panel.PointerOver = hit;
             panel.PointerState = pointer.Current;
+            var cues = cueTracker.Step(hit, pointer.Current, panel.Hover);
+            if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None) FeedbackOutput.Instance.Play(cues, end);
             if (hit) cursor.Show(uv, PointerFeedback.Reticle(pointer.Current, panel.Hover));
             else cursor.Hide();
 

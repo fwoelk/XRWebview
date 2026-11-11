@@ -36,7 +36,11 @@ namespace XRChromeWebview
             if (panel != null) panel.EditableFocusChanged += OnPageFocusChanged;
             keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
             keyboard.onClosed.AddListener(OnKeyboardClosed);
+            keyboard.onKeyPressed.AddListener(OnKeyPressed);
         }
+
+        static void OnKeyPressed(KeyboardKeyEventArgs args) =>
+            FeedbackOutput.Instance.Play(new FeedbackCues(HapticCue.Click, SoundCue.Click), args.key.transform.position);
 
         void OnDisable()
         {
@@ -48,6 +52,7 @@ namespace XRChromeWebview
             {
                 keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
                 keyboard.onClosed.RemoveListener(OnKeyboardClosed);
+                keyboard.onKeyPressed.RemoveListener(OnKeyPressed);
             }
         }
 
