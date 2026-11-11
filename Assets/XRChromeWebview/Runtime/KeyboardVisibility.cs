@@ -1,6 +1,6 @@
 namespace XRChromeWebview
 {
-    public enum KeyboardAction { None, OpenForPage, Close }
+    public enum KeyboardAction { None, OpenForPage, ClearForPage, Close }
 
     /// <summary>Where typing goes. Address only while the Toolbar URL field is being edited; any sign that the user moved on to the page returns it to the page.</summary>
     public sealed class KeyboardTargetTracker
@@ -18,8 +18,10 @@ namespace XRChromeWebview
     {
         public static KeyboardAction OnPageFocus(bool focused, bool isOpen, KeyboardTarget target)
         {
-            if (focused) return isOpen && target == KeyboardTarget.Page ? KeyboardAction.None : KeyboardAction.OpenForPage;
-            return isOpen && target == KeyboardTarget.Page ? KeyboardAction.Close : KeyboardAction.None;
+            // Losing focus never closes the keyboard: it stays until Return (submit) or A.
+            // A field gaining focus while the keyboard is open for the page starts the keyboard text afresh for that field.
+            if (focused) return isOpen && target == KeyboardTarget.Page ? KeyboardAction.ClearForPage : KeyboardAction.OpenForPage;
+            return KeyboardAction.None;
         }
 
         public static KeyboardAction OnToggle(bool isOpen) => isOpen ? KeyboardAction.Close : KeyboardAction.OpenForPage;

@@ -20,6 +20,8 @@ namespace XRChromeWebview
         [SerializeField] float openTilt = 20f;
 
         readonly KeyboardTargetTracker target = new KeyboardTargetTracker();
+        string sentText = ""; // keyboard text already typed into the page field
+        bool suppressTyping;
 
         void Awake()
         {
@@ -41,6 +43,7 @@ namespace XRChromeWebview
             keyboard.onTextSubmitted.AddListener(OnTextSubmitted);
             keyboard.onClosed.AddListener(OnKeyboardClosed);
             keyboard.onKeyPressed.AddListener(OnKeyPressed);
+            keyboard.onTextUpdated.AddListener(OnTextUpdated);
         }
 
         static void OnKeyPressed(KeyboardKeyEventArgs args) =>
@@ -61,11 +64,26 @@ namespace XRChromeWebview
                 keyboard.onTextSubmitted.RemoveListener(OnTextSubmitted);
                 keyboard.onClosed.RemoveListener(OnKeyboardClosed);
                 keyboard.onKeyPressed.RemoveListener(OnKeyPressed);
+                keyboard.onTextUpdated.RemoveListener(OnTextUpdated);
             }
         }
 
         // Leaving the URL field (keyboard closed, a click on the page, a page field gaining or losing focus) returns typing to the page.
-        void OnKeyboardClosed(KeyboardTextEventArgs _) => target.LeftAddress();
+        void OnKeyboardClosed(KeyboardTextEventArgs _)
+        {
+            target.LeftAddress();
+            PanelToolbar.ShowTypedAddress(null);
+        }
+
+        // Every keypress goes to the associated field at once: the page field, or the Toolbar URL field.
+        void OnTextUpdated(KeyboardTextEventArgs args)
+        {
+            if (suppressTyping) return;
+            if (target.Target == KeyboardTarget.Address) { PanelToolbar.ShowTypedAddress(args.keyboardText); return; }
+            if (panel == null || !panel.TryGetConnectedBackend(out var backend)) return;
+            KeyboardTyping.Send(backend, sentText, args.keyboardText);
+            sentText = args.keyboardText;
+        }
 
         void OnPagePressed() => target.LeftAddress();
 
@@ -75,7 +93,10 @@ namespace XRChromeWebview
             if (keyboard.isOpen) keyboard.Close();
             PlaceInFrontOfHead();
             target.AddressRequested(); // after Close(), whose closed event returns the target to the page
+            suppressTyping = true;
             keyboard.Open(currentAddress ?? string.Empty);
+            suppressTyping = false;
+            PanelToolbar.ShowTypedAddress(keyboard.text);
         }
 
         void OnTogglePressed(InputAction.CallbackContext _) => Apply(KeyboardVisibility.OnToggle(keyboard.isOpen));
@@ -90,6 +111,13 @@ namespace XRChromeWebview
         void Apply(KeyboardAction action)
         {
             if (action == KeyboardAction.Close) keyboard.Close();
+            else if (action == KeyboardAction.ClearForPage)
+            {
+                suppressTyping = true;
+                keyboard.Clear();
+                suppressTyping = false;
+                sentText = "";
+            }
             else if (action == KeyboardAction.OpenForPage)
             {
                 if (keyboard.isOpen) keyboard.Close();
@@ -102,7 +130,10 @@ namespace XRChromeWebview
         {
             if (keyboard.isOpen) { keyboard.Close(); return; }
             PlaceInFrontOfHead();
+            suppressTyping = true;
             keyboard.OpenCleared();
+            suppressTyping = false;
+            sentText = "";
         }
 
         void PlaceInFrontOfHead()

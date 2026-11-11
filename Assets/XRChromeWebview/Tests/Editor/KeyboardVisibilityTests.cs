@@ -9,16 +9,16 @@ namespace XRChromeWebview.Tests
             => Assert.AreEqual(KeyboardAction.OpenForPage, KeyboardVisibility.OnPageFocus(true, isOpen: false, KeyboardTarget.Page));
 
         [Test]
-        public void PageFieldFocused_WhileAlreadyOpenForPage_DoesNothing()
-            => Assert.AreEqual(KeyboardAction.None, KeyboardVisibility.OnPageFocus(true, isOpen: true, KeyboardTarget.Page));
+        public void PageFieldFocused_WhileAlreadyOpenForPage_ClearsTheKeyboardText()
+            => Assert.AreEqual(KeyboardAction.ClearForPage, KeyboardVisibility.OnPageFocus(true, isOpen: true, KeyboardTarget.Page));
 
         [Test]
         public void PageFieldFocused_WhileOpenForAddress_ReopensForPage()
             => Assert.AreEqual(KeyboardAction.OpenForPage, KeyboardVisibility.OnPageFocus(true, isOpen: true, KeyboardTarget.Address));
 
         [Test]
-        public void PageFieldBlurred_WhileOpenForPage_Closes()
-            => Assert.AreEqual(KeyboardAction.Close, KeyboardVisibility.OnPageFocus(false, isOpen: true, KeyboardTarget.Page));
+        public void PageFieldBlurred_WhileOpenForPage_KeepsKeyboardOpen()
+            => Assert.AreEqual(KeyboardAction.None,KeyboardVisibility.OnPageFocus(false, isOpen: true, KeyboardTarget.Page));
 
         [Test]
         public void PageFieldBlurred_WhileOpenForAddress_KeepsKeyboard()

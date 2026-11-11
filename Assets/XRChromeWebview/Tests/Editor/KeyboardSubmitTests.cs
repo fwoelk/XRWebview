@@ -24,25 +24,28 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void Submit_InsertsTextThenPressesEnter()
+        public void Submit_OnlyPressesEnter_BecauseTheTextWasTypedKeyByKey()
         {
             KeyboardSubmit.Submit(backend, "hello world");
 
             server.WaitForCount("Input.dispatchKeyEvent", 2);
-            var input = server.Messages.Where(m => m.Method == "Input.insertText" || m.Method == "Input.dispatchKeyEvent").ToList();
-            Assert.AreEqual("Input.insertText", input[0].Method);
-            Assert.AreEqual("hello world", (string)input[0].Params["text"]);
-            Assert.AreEqual("Enter", (string)input[1].Params["key"]);
-            Assert.AreEqual("keyDown", (string)input[1].Params["type"]);
+            Assert.AreEqual(0, server.MessagesOf("Input.insertText").Count);
+            var key = server.MessagesOf("Input.dispatchKeyEvent").First();
+            Assert.AreEqual("Enter", (string)key.Params["key"]);
+            Assert.AreEqual("keyDown", (string)key.Params["type"]);
         }
 
         [Test]
-        public void Submit_StripsControlCharacters_ButStillPressesEnter()
+        public void Typing_SendsEachChangeAtOnce()
         {
-            KeyboardSubmit.Submit(backend, "a\tb\r\n");
+            KeyboardTyping.Send(backend, "", "a");
+            KeyboardTyping.Send(backend, "a", "ab");
+            KeyboardTyping.Send(backend, "ab", "a");
 
             server.WaitForCount("Input.dispatchKeyEvent", 2);
-            Assert.AreEqual("ab", (string)server.MessagesOf("Input.insertText").Single().Params["text"]);
+            var inserted = server.MessagesOf("Input.insertText").Select(m => (string)m.Params["text"]).ToList();
+            CollectionAssert.AreEqual(new[] { "a", "b" }, inserted);
+            Assert.AreEqual("Backspace", (string)server.MessagesOf("Input.dispatchKeyEvent").First().Params["key"]);
         }
 
         [Test]
