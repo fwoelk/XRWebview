@@ -29,6 +29,8 @@ namespace XRChromeWebview
         readonly ControllerRayPointer pointer = new ControllerRayPointer();
         PanelCursor cursor;
 
+        public NearFarInteractor Interactor => interactor;
+
         void Awake()
         {
             if (interactor == null) interactor = GetComponent<NearFarInteractor>();
