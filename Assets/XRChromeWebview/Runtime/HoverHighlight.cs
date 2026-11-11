@@ -10,6 +10,9 @@ namespace XRChromeWebview
         /// <summary>CDP binding (<c>Runtime.addBinding</c>) through which the script reports hover and focus changes as JSON.</summary>
         public const string BindingName = "xrReport";
 
+        /// <summary>Evaluated after <see cref="Script"/>: re-reports what is under the last Pointer position, even if unchanged (after a reconnect).</summary>
+        public const string RehoverCall = ";window.__xrRehover && window.__xrRehover(true);";
+
         public const string Script = @"(() => {
   if (window.__xrHoverHighlight) return;
   window.__xrHoverHighlight = true;
@@ -65,10 +68,18 @@ namespace XRChromeWebview
   };
   addEventListener('focusin', focusChanged, true);
   addEventListener('focusout', () => setTimeout(focusChanged, 0), true);
-  addEventListener('mousemove', update, true);
+  // The page moves under a still Pointer when it scrolls (grip, momentum, thumbstick): look again at the last Pointer position.
+  let point = null, rehoverTimer = 0;
+  const rehover = (force) => {
+    if (!point) return;
+    if (force) last = '';
+    update({ target: document.elementFromPoint(point.x, point.y) });
+  };
+  window.__xrRehover = rehover;
+  addEventListener('mousemove', (e) => { point = { x: e.clientX, y: e.clientY }; update(e); }, true);
   addEventListener('mousedown', (e) => { pressed = true; update(e); }, true);
   addEventListener('mouseup', (e) => { pressed = false; update(e); }, true);
-  addEventListener('scroll', () => { box.style.display = 'none'; }, true);
+  addEventListener('scroll', () => { box.style.display = 'none'; clearTimeout(rehoverTimer); rehoverTimer = setTimeout(rehover, 100); }, true);
 })();";
     }
 }

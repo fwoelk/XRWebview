@@ -47,7 +47,6 @@ namespace XRChromeWebview
         public event Action<HoverTarget> HoverTargetChanged;
         public event Action<bool> EditableFocusChanged;
 
-        /// <summary>Raised from <see cref="Pump"/> when <see cref="State"/> changes.</summary>
         public event Action<ConnectionState> StateChanged;
 
         /// <summary>Raised from <see cref="Pump"/> after each Frame decode (only the newest pending Frame is decoded).</summary>
@@ -80,10 +79,8 @@ namespace XRChromeWebview
         public bool IsConnected => connected;
         volatile bool connected;
 
-        /// <summary>Connecting until the first connect, Lost after a drop until the automatic reconnect succeeds. Updated in <see cref="Pump"/>.</summary>
         public ConnectionState State { get; private set; } = ConnectionState.Connecting;
 
-        /// <summary>True from the start of a page load until its load event. Updated in <see cref="Pump"/>.</summary>
         public bool IsLoading { get; private set; }
 
         void SetState(ConnectionState state)
@@ -93,6 +90,7 @@ namespace XRChromeWebview
                 if (state != ConnectionState.Connected) IsLoading = false;
                 if (State == state) return;
                 State = state;
+                if (state == ConnectionState.Lost) HoverTargetChanged?.Invoke(HoverTarget.None); // the Pointer's old Hover target is stale
                 StateChanged?.Invoke(state);
             });
         }
@@ -134,13 +132,20 @@ namespace XRChromeWebview
                     if ((string)p["name"] == HoverHighlight.BindingName) OnPageReport((string)p["payload"]);
                     break;
                 case "Page.frameStartedLoading":
+                    // Sub-frames (ads, iframes) start loading too, but only the main frame's load event is reported.
+                    var loadingFrame = (string)p["frameId"];
+                    if (mainFrameId != null && loadingFrame != mainFrameId) break;
                     mainThread.Enqueue(() => { IsLoading = true; LoadingStarted?.Invoke(); });
                     break;
                 case "Page.loadEventFired":
                     mainThread.Enqueue(() => { IsLoading = false; Loaded?.Invoke(); });
                     break;
                 case "Page.frameNavigated":
-                    if (p["frame"]["parentId"] == null) OnUrl((string)p["frame"]["url"]);
+                    if (p["frame"]["parentId"] == null)
+                    {
+                        mainFrameId = (string)p["frame"]["id"] ?? mainFrameId;
+                        OnUrl((string)p["frame"]["url"]);
+                    }
                     break;
                 case "Target.targetInfoChanged":
                     OnTitle((string)p["targetInfo"]["title"]);
@@ -164,7 +169,7 @@ namespace XRChromeWebview
                         case "textField": kind = HoverKind.TextField; break;
                         default: kind = HoverKind.None; break;
                     }
-                    var target = new HoverTarget(kind, (string)report["link"]);
+                    var target = new HoverTarget(kind, HoverTarget.SanitizeLink((string)report["link"]));
                     mainThread.Enqueue(() => HoverTargetChanged?.Invoke(target));
                     break;
                 case "focus":
@@ -221,7 +226,10 @@ namespace XRChromeWebview
             }
         }
 
-        string connectedTargetUrl;
+        // Written on the connecting thread, read on the receive thread.
+        volatile string connectedTargetUrl;
+        // Frame id of the page's main frame; null while unknown (then every frame's loading start counts).
+        volatile string mainFrameId;
 
         void RequireConnected()
         {
@@ -280,7 +288,10 @@ namespace XRChromeWebview
                 await page.SendAsync("Runtime.enable").ConfigureAwait(false); // bindingCalled needs the Runtime domain
                 await page.SendAsync("Runtime.addBinding", new JObject { ["name"] = HoverHighlight.BindingName }).ConfigureAwait(false);
                 await page.SendAsync("Page.addScriptToEvaluateOnNewDocument", new JObject { ["source"] = HoverHighlight.Script }).ConfigureAwait(false);
-                await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = HoverHighlight.Script }).ConfigureAwait(false);
+                // On a reconnect the script is already in the page: the call re-reports what is under the Pointer.
+                await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = HoverHighlight.Script + HoverHighlight.RehoverCall }).ConfigureAwait(false);
+                var frameTree = await page.SendAsync("Page.getFrameTree").ConfigureAwait(false);
+                mainFrameId = (string)frameTree["frameTree"]?["frame"]?["id"];
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
                 await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
                 {

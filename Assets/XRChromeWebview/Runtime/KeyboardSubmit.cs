@@ -8,13 +8,13 @@ namespace XRChromeWebview
     {
         public static void Submit(IBrowserBackend backend, string text, KeyboardTarget target = KeyboardTarget.Page)
         {
+            var filtered = PanelInputMapping.FilterText(text ?? string.Empty);
             if (target == KeyboardTarget.Address)
             {
-                var url = AddressInput.Resolve(PanelInputMapping.FilterText(text ?? string.Empty));
+                var url = AddressInput.Resolve(filtered);
                 if (url != null) backend.Navigate(url);
                 return;
             }
-            var filtered = PanelInputMapping.FilterText(text ?? string.Empty);
             if (filtered.Length > 0) backend.InsertText(filtered);
             backend.Key(BrowserKey.Enter);
         }

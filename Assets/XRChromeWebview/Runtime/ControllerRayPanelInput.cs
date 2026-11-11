@@ -28,7 +28,8 @@ namespace XRChromeWebview
 
         readonly ControllerRayPointer pointer = new ControllerRayPointer();
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
-        PanelCursor cursor;
+        PanelReticle reticle;
+        bool rayWasOnPanel;
 
         public NearFarInteractor Interactor => interactor;
 
@@ -62,7 +63,7 @@ namespace XRChromeWebview
             selectAction.Disable();
             grabAction.Disable();
             scrollAction.Disable();
-            if (cursor != null) cursor.Hide();
+            if (reticle != null) reticle.Hide(this);
             if (panel != null) panel.PointerOver = false;
         }
 
@@ -77,18 +78,23 @@ namespace XRChromeWebview
                 && PanelInputMapping.TryPanelUv(panel.transform.InverseTransformPoint(end), out uv);
 
             var step = pointer.Step(hit, uv, selectAction.IsPressed(), grabAction.IsPressed(), Time.deltaTime);
-            if (step.Down) backend.PointerDown(step.PressUv, PointerButton.Left);
+            if (step.Down) { backend.PointerDown(step.PressUv, PointerButton.Left); panel.NotifyPagePressed(); }
             if (step.Move) backend.PointerMove(step.Uv);
             if (step.Up) backend.PointerUp(step.Uv, PointerButton.Left);
             if (step.Drag != Vector2.zero) backend.Scroll(step.Uv, PanelInputMapping.DragScroll(step.Drag, panel.ViewportSize));
 
-            if (cursor == null) cursor = PanelCursor.Create(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
-            panel.PointerOver = hit;
-            panel.PointerState = pointer.Current;
+            if (reticle == null) reticle = PanelReticle.GetOrCreate(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
+            // Only write the Panel's Pointer state while the ray is (or just was) on the Panel, so a mouse in the Editor is not overwritten.
+            if (hit || rayWasOnPanel)
+            {
+                panel.PointerOver = hit;
+                panel.PointerState = pointer.Current;
+            }
+            rayWasOnPanel = hit;
             var cues = cueTracker.Step(hit, pointer.Current, panel.Hover);
             if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None) FeedbackOutput.Instance.Play(cues, end);
-            if (hit) cursor.Show(uv, PointerFeedback.Reticle(pointer.Current, panel.Hover));
-            else cursor.Hide();
+            if (hit) reticle.Show(this, uv, PointerFeedback.Reticle(pointer.Current, panel.Hover));
+            else reticle.Hide(this);
 
             if (hit && !pointer.Pressed)
             {

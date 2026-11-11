@@ -23,6 +23,7 @@ namespace XRChromeWebview
         string address = "";
         IBrowserBackend subscribedTo;
         ControllerRayPanelInput rayInput;
+        PanelReticle reticle;
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
         ToolbarItem pressedItem;
         bool wasDown;
@@ -66,7 +67,17 @@ namespace XRChromeWebview
                 text.alignment = isAddress ? TextAlignment.Left : TextAlignment.Center;
                 label.transform.localPosition = new Vector3(isAddress ? c.x - size.x / 2f + 0.015f : c.x, c.y, -0.002f);
                 if (isAddress) { addressText = text; text.text = address; }
-                else text.text = item == ToolbarItem.Back ? "<" : item == ToolbarItem.Forward ? ">" : "R";
+                else text.text = Label(item);
+            }
+        }
+
+        static string Label(ToolbarItem item)
+        {
+            switch (item)
+            {
+                case ToolbarItem.Back: return "<";
+                case ToolbarItem.Forward: return ">";
+                default: return "R";
             }
         }
 
@@ -80,6 +91,7 @@ namespace XRChromeWebview
         {
             selectAction.Disable();
             backAction.Disable();
+            if (reticle != null) reticle.Hide(this);
             if (subscribedTo != null) subscribedTo.UrlChanged -= OnUrl;
             subscribedTo = null;
         }
@@ -94,15 +106,13 @@ namespace XRChromeWebview
                 if (subscribedTo != null) subscribedTo.UrlChanged += OnUrl;
             }
 
-            var item = ToolbarItem.None;
-            bool down = false;
-            if (TryRayPoint(out var local))
+            // The Controller ray wins while it is on the Toolbar or holds the trigger; otherwise the mouse (Editor, desktop) is used.
+            bool rayValid = TryRayPoint(out var local);
+            var item = rayValid ? layout.HitTest(local) : ToolbarItem.None;
+            bool down = rayValid && selectAction.IsPressed();
+            if (item == ToolbarItem.None && !down && Mouse.current != null && TryMousePoint(out var mouseLocal))
             {
-                item = layout.HitTest(local);
-                down = selectAction.IsPressed();
-            }
-            else if (Mouse.current != null && TryMousePoint(out local))
-            {
+                local = mouseLocal;
                 item = layout.HitTest(local);
                 down = Mouse.current.leftButton.isPressed;
             }
@@ -122,6 +132,15 @@ namespace XRChromeWebview
             }
             for (var i = ToolbarItem.Back; i <= ToolbarItem.Address; i++)
                 materials[(int)i].color = i == pressedItem && down ? Pressed : i == item ? Hover : Idle;
+
+            if (reticle == null) reticle = PanelReticle.GetOrCreate(transform, GetComponent<Renderer>().sharedMaterial);
+            if (item != ToolbarItem.None)
+            {
+                var s = transform.localScale;
+                var state = down && pressedItem != ToolbarItem.None ? PointerState.Pressed : PointerState.Idle;
+                reticle.Show(this, new Vector2(local.x / s.x + 0.5f, local.y / s.y + 0.5f), PointerFeedback.Reticle(state, new HoverTarget(HoverKind.Clickable, null)));
+            }
+            else reticle.Hide(this);
 
             if (backAction.WasPressedThisFrame()) Activate(ToolbarItem.Back);
         }

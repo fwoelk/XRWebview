@@ -52,5 +52,18 @@ namespace XRChromeWebview.Tests
             server.WaitForCount("Input.dispatchKeyEvent", 2);
             Assert.AreEqual(0, server.MessagesOf("Page.navigate").Count);
         }
+
+        [Test]
+        public void Tracker_StartsOnThePage_GoesToAddressOnRequest_AndBackWhenLeaving()
+        {
+            var tracker = new KeyboardTargetTracker();
+            Assert.AreEqual(KeyboardTarget.Page, tracker.Target);
+
+            tracker.AddressRequested();
+            Assert.AreEqual(KeyboardTarget.Address, tracker.Target);
+
+            tracker.LeftAddress();
+            Assert.AreEqual(KeyboardTarget.Page, tracker.Target);
+        }
     }
 }

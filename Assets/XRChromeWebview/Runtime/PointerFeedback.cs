@@ -15,6 +15,20 @@ namespace XRChromeWebview
         }
 
         public static HoverTarget None => default;
+
+        const int MaxLinkLength = 300;
+
+        /// <summary>
+        /// The page reports links through a binding any page can call, so the address shown in the Status Bar is limited to
+        /// http, https and file addresses without control characters and cut to a length cap. Anything else yields null.
+        /// </summary>
+        public static string SanitizeLink(string link)
+        {
+            if (string.IsNullOrEmpty(link) || !System.Uri.TryCreate(link, System.UriKind.Absolute, out var uri)) return null;
+            if (uri.Scheme != System.Uri.UriSchemeHttp && uri.Scheme != System.Uri.UriSchemeHttps && uri.Scheme != System.Uri.UriSchemeFile) return null;
+            foreach (var c in link) if (char.IsControl(c)) return null;
+            return link.Length <= MaxLinkLength ? link : link.Substring(0, MaxLinkLength - 1) + "…";
+        }
     }
 
     public enum PointerState { Idle, Pressed, Dragging, Grabbing }

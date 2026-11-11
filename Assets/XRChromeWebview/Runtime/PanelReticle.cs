@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace XRChromeWebview
 {
-    /// <summary>The Reticle: the shape on the Panel at the Pointer, showing what a press would do there (see <see cref="ReticleShape"/>). A child of the Panel, created by <see cref="ControllerRayPanelInput"/>.</summary>
-    public sealed class PanelCursor : MonoBehaviour
+    /// <summary>The Reticle: the shape on the Panel at the Pointer, showing what a press would do there (see <see cref="ReticleShape"/>). A child of the Panel, shared by all pointing inputs and the Toolbar; each draws it only under its own owner token.</summary>
+    public sealed class PanelReticle : MonoBehaviour
     {
         const float SizeMeters = 0.025f;
         static readonly Color IdleColor = new Color(0.1f, 0.9f, 1f);
@@ -19,12 +19,19 @@ namespace XRChromeWebview
         Transform panel;
         readonly Group[] groups = new Group[System.Enum.GetValues(typeof(ReticleShape)).Length];
 
-        public static PanelCursor Create(Transform panel, Material source)
+        /// <summary>The Panel's Reticle, created on first use.</summary>
+        public static PanelReticle GetOrCreate(Transform panel, Material source)
         {
-            var go = new GameObject("PanelCursor");
+            var existing = panel.Find("PanelReticle");
+            return existing != null ? existing.GetComponent<PanelReticle>() : Create(panel, source);
+        }
+
+        static PanelReticle Create(Transform panel, Material source)
+        {
+            var go = new GameObject("PanelReticle");
             go.transform.SetParent(panel, false);
-            var cursor = go.AddComponent<PanelCursor>();
-            cursor.panel = panel;
+            var reticle = go.AddComponent<PanelReticle>();
+            reticle.panel = panel;
             foreach (ReticleShape shape in System.Enum.GetValues(typeof(ReticleShape)))
             {
                 var (outline, accent, scale) = ShapeMeshes(shape);
@@ -32,11 +39,11 @@ namespace XRChromeWebview
                 root.transform.SetParent(go.transform, false);
                 // Dark outline first so the Reticle reads on light and dark pages alike, the accent in front of it.
                 AddShape(root.transform, source, Color.black, 0f, outline);
-                cursor.groups[(int)shape] = new Group { Root = root, Scale = scale, Accent = AddShape(root.transform, source, IdleColor, -0.001f, accent) };
+                reticle.groups[(int)shape] = new Group { Root = root, Scale = scale, Accent = AddShape(root.transform, source, IdleColor, -0.001f, accent) };
                 root.SetActive(false);
             }
             go.SetActive(false);
-            return cursor;
+            return reticle;
         }
 
         /// <summary>Outline and accent meshes of a shape in a unit square around the Pointer, and the size factor the shape is drawn at.</summary>
@@ -130,8 +137,12 @@ namespace XRChromeWebview
             return mesh;
         }
 
-        public void Show(Vector2 uv, ReticleShape shape)
+        object owner;
+
+        /// <summary>Draws the Reticle at <paramref name="uv"/> (Panel texture coordinates; may lie outside the Panel, e.g. on the Toolbar) for <paramref name="owner"/>.</summary>
+        public void Show(object owner, Vector2 uv, ReticleShape shape)
         {
+            this.owner = owner;
             var group = groups[(int)shape];
             for (int i = 0; i < groups.Length; i++) groups[i].Root.SetActive(groups[i] == group);
             float size = SizeMeters * group.Scale;
@@ -142,6 +153,12 @@ namespace XRChromeWebview
             gameObject.SetActive(true);
         }
 
-        public void Hide() => gameObject.SetActive(false);
+        /// <summary>Hides the Reticle unless another owner has taken it over since.</summary>
+        public void Hide(object owner)
+        {
+            if (this.owner != owner) return;
+            this.owner = null;
+            gameObject.SetActive(false);
+        }
     }
 }
