@@ -31,6 +31,9 @@ namespace XRChromeWebview
         /// <summary>What the page reports under the Pointer.</summary>
         public HoverTarget Hover { get; private set; }
 
+        /// <summary>The page reports a text field gaining (true) or losing (false) focus. Survives Backend recreation.</summary>
+        public event Action<bool> EditableFocusChanged;
+
         /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
         public bool PointerOver { get; set; }
         public PointerState PointerState { get; set; }
@@ -67,6 +70,7 @@ namespace XRChromeWebview
 #endif
             statusBar = StatusBar.Attach(this, session);
             session.HoverTargetChanged += h => Hover = h;
+            session.EditableFocusChanged += focused => EditableFocusChanged?.Invoke(focused);
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
             session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
             GetComponent<Renderer>().material.mainTexture = session.Texture;
