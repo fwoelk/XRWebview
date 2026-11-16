@@ -52,7 +52,7 @@ namespace XRChromeWebview
         /// <summary>Raised from <see cref="Pump"/> after each Frame decode (only the newest pending Frame is decoded).</summary>
         public event Action<FrameTiming> FrameDecoded;
 
-        /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a button-down Pointer event and the next received Frame.</summary>
+        /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a Touch start and the next received Frame.</summary>
         public event Action<double> PointerToFrameLatency;
 
         /// <summary>The clock of all Backend timings (<see cref="FrameTiming"/>, latency): <see cref="Stopwatch"/> seconds.</summary>
@@ -109,8 +109,8 @@ namespace XRChromeWebview
             }
         }
 
-        // Time of the latest button-down Pointer event that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
-        double pointerDownAt = double.NaN;
+        // Time of the latest Touch start that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
+        double touchDownAt = double.NaN;
 
         void OnEvent(string method, JObject p)
         {
@@ -120,7 +120,7 @@ namespace XRChromeWebview
                     var data = Convert.FromBase64String((string)p["data"]);
                     double receivedAt = Now;
                     Interlocked.Exchange(ref newestFrame, new PendingFrame { Data = data, ReceivedAt = receivedAt });
-                    double downAt = Interlocked.Exchange(ref pointerDownAt, double.NaN);
+                    double downAt = Interlocked.Exchange(ref touchDownAt, double.NaN);
                     if (!double.IsNaN(downAt))
                     {
                         double ms = (receivedAt - downAt) * 1000.0;
@@ -370,53 +370,35 @@ namespace XRChromeWebview
             ["y"] = (1 - uv.y) * options.ViewportHeight,
         };
 
-        // CDP buttons bitmask (left=1, right=2, middle=4) of the buttons currently held; main thread only.
-        int buttonsDown;
-
-        static int ButtonBit(PointerButton b) => b == PointerButton.Left ? 1 : b == PointerButton.Right ? 2 : 4;
-
         public void PointerMove(Vector2 uv)
         {
             RequireConnected();
             var e = MouseEvent("mouseMoved", uv);
-            e["buttons"] = buttonsDown;
-            e["button"] = buttonsDown == 0 ? "none" : (buttonsDown & 1) != 0 ? "left" : (buttonsDown & 4) != 0 ? "middle" : "right";
+            e["buttons"] = 0;
+            e["button"] = "none";
             _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
 
-        // Multi-click tracking (main thread only): a press near the previous one within the window extends the click sequence.
-        const int MultiClickMs = 500;
-        const float MultiClickPx = 4f;
-        int clickCount;
-        int lastPressTick;
-        Vector2 lastPressPx;
+        // Touch emulation stays off (ADR 0003): raw touch events scroll, tap and fling without changing what the page reports about itself.
+        public void TouchDown(Vector2 uv, double timestamp)
+        {
+            Interlocked.Exchange(ref touchDownAt, Now);
+            SendTouch("touchStart", uv, timestamp);
+        }
 
-        public void PointerDown(Vector2 uv, PointerButton button)
+        public void TouchMove(Vector2 uv, double timestamp) => SendTouch("touchMove", uv, timestamp);
+
+        public void TouchUp(Vector2 uv, double timestamp) => SendTouch("touchEnd", uv, timestamp);
+
+        void SendTouch(string type, Vector2 uv, double timestamp)
         {
             RequireConnected();
-            var e = MouseEvent("mousePressed", uv);
-            var px = new Vector2((float)e["x"], (float)e["y"]);
-            int now = Environment.TickCount;
-            bool repeat = clickCount > 0 && now - lastPressTick <= MultiClickMs && (px - lastPressPx).magnitude <= MultiClickPx;
-            clickCount = repeat ? clickCount + 1 : 1;
-            lastPressTick = now;
-            lastPressPx = px;
-            buttonsDown |= ButtonBit(button);
-            Interlocked.Exchange(ref pointerDownAt, Now);
-            e["button"] = button.ToString().ToLowerInvariant();
-            e["clickCount"] = clickCount;
-            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+            var points = new JArray();
+            if (type != "touchEnd")
+                points.Add(new JObject { ["x"] = uv.x * options.ViewportWidth, ["y"] = (1 - uv.y) * options.ViewportHeight, ["id"] = 0 });
+            _ = Observe(page.SendAsync("Input.dispatchTouchEvent", new JObject { ["type"] = type, ["touchPoints"] = points, ["timestamp"] = timestamp }));
         }
 
-        public void PointerUp(Vector2 uv, PointerButton button)
-        {
-            RequireConnected();
-            buttonsDown &= ~ButtonBit(button);
-            var e = MouseEvent("mouseReleased", uv);
-            e["button"] = button.ToString().ToLowerInvariant();
-            e["clickCount"] = Math.Max(clickCount, 1);
-            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
-        }
         /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>
         public void Scroll(Vector2 uv, Vector2 delta)
         {

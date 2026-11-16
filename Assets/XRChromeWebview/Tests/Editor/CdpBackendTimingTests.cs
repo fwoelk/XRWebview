@@ -55,12 +55,12 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void PointerDown_ThenNextFrame_ReportsLatencyOnce()
+        public void TouchDown_ThenNextFrame_ReportsLatencyOnce()
         {
             var latencies = new List<double>();
             backend.PointerToFrameLatency += latencies.Add;
 
-            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Left);
+            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
             Thread.Sleep(60);
             EmitFrame(1);
             server.WaitForCount("Page.screencastFrameAck", 1);
@@ -75,7 +75,7 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void FrameWithoutPriorPointerDown_ReportsNoLatency()
+        public void FrameWithoutPriorTouchDown_ReportsNoLatency()
         {
             var latencies = new List<double>();
             backend.PointerToFrameLatency += latencies.Add;

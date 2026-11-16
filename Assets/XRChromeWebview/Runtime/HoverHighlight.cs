@@ -79,6 +79,8 @@ namespace XRChromeWebview
   addEventListener('mousemove', (e) => { point = { x: e.clientX, y: e.clientY }; update(e); }, true);
   addEventListener('mousedown', (e) => { pressed = true; update(e); }, true);
   addEventListener('mouseup', (e) => { pressed = false; update(e); }, true);
+  // The Pointer left the page (the Backend moves the mouse out of the viewport): nothing is hovered any more.
+  addEventListener('mouseout', (e) => { if (e.relatedTarget) return; point = null; box.style.display = 'none'; reportHover('none'); }, true);
   addEventListener('scroll', () => { box.style.display = 'none'; clearTimeout(rehoverTimer); rehoverTimer = setTimeout(rehover, 100); }, true);
 })();";
     }

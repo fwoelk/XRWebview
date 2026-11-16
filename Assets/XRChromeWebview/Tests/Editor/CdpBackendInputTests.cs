@@ -36,62 +36,63 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void PointerMove_WhileButtonHeld_CarriesButtonsMask_AndNoneAfterRelease()
+        public void PointerMove_CarriesNoButtons()
         {
-            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Left);
-            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Right);
             backend.PointerMove(new Vector2(0.6f, 0.5f));
-            backend.PointerUp(new Vector2(0.6f, 0.5f), PointerButton.Left);
-            backend.PointerUp(new Vector2(0.6f, 0.5f), PointerButton.Right);
-            backend.PointerMove(new Vector2(0.7f, 0.5f));
-
-            server.WaitForCount("Input.dispatchMouseEvent", 6);
-            var moves = server.MessagesOf("Input.dispatchMouseEvent").Where(m => (string)m.Params["type"] == "mouseMoved").ToList();
-            Assert.AreEqual(3, (int)moves[0].Params["buttons"]);
-            Assert.AreEqual("left", (string)moves[0].Params["button"]);
-            Assert.AreEqual(0, (int)moves[1].Params["buttons"]);
-            Assert.AreEqual("none", (string)moves[1].Params["button"]);
-        }
-
-        [Test]
-        public void PointerDown_SendsMousePressedWithButtonAndClickCountOne()
-        {
-            backend.PointerDown(new Vector2(0.5f, 0.5f), PointerButton.Right);
 
             var m = server.WaitForMessage("Input.dispatchMouseEvent");
-            Assert.AreEqual("mousePressed", (string)m.Params["type"]);
-            Assert.AreEqual("right", (string)m.Params["button"]);
-            Assert.AreEqual(1, (int)m.Params["clickCount"]);
-            Assert.AreEqual(500.0, (double)m.Params["x"], 0.01);
-            Assert.AreEqual(250.0, (double)m.Params["y"], 0.01);
+            Assert.AreEqual(0, (int)m.Params["buttons"]);
+            Assert.AreEqual("none", (string)m.Params["button"]);
         }
 
         [Test]
-        public void SecondPressAtSameSpotInQuickSuccession_HasClickCountTwo_AndReleaseMatches()
+        public void TouchDown_SendsTouchStartWithOnePointAtUvAndTimestamp()
         {
-            var uv = new Vector2(0.5f, 0.5f);
-            backend.PointerDown(uv, PointerButton.Left);
-            backend.PointerUp(uv, PointerButton.Left);
-            backend.PointerDown(uv, PointerButton.Left);
-            backend.PointerUp(uv, PointerButton.Left);
+            backend.TouchDown(new Vector2(0.25f, 0.8f), 1234.5);
 
-            server.WaitForCount("Input.dispatchMouseEvent", 4);
-            var counts = server.MessagesOf("Input.dispatchMouseEvent").Select(m => (int)m.Params["clickCount"]).ToArray();
-            CollectionAssert.AreEqual(new[] { 1, 1, 2, 2 }, counts);
-            var up = server.MessagesOf("Input.dispatchMouseEvent")[3];
-            Assert.AreEqual("mouseReleased", (string)up.Params["type"]);
-            Assert.AreEqual("left", (string)up.Params["button"]);
+            var m = server.WaitForMessage("Input.dispatchTouchEvent");
+            Assert.AreEqual("touchStart", (string)m.Params["type"]);
+            Assert.AreEqual(1234.5, (double)m.Params["timestamp"], 1e-6);
+            var points = (Newtonsoft.Json.Linq.JArray)m.Params["touchPoints"];
+            Assert.AreEqual(1, points.Count);
+            Assert.AreEqual(250.0, (double)points[0]["x"], 0.01);
+            Assert.AreEqual(100.0, (double)points[0]["y"], 0.01);
         }
 
         [Test]
-        public void PressAtADifferentSpot_ResetsClickCountToOne()
+        public void TouchMove_SendsTouchMoveWithTheSameTouchId()
         {
-            backend.PointerDown(new Vector2(0.1f, 0.1f), PointerButton.Left);
-            backend.PointerUp(new Vector2(0.1f, 0.1f), PointerButton.Left);
-            backend.PointerDown(new Vector2(0.9f, 0.9f), PointerButton.Left);
+            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchMove(new Vector2(0.5f, 0.6f), 1.016);
 
-            server.WaitForCount("Input.dispatchMouseEvent", 3);
-            Assert.AreEqual(1, (int)server.MessagesOf("Input.dispatchMouseEvent")[2].Params["clickCount"]);
+            server.WaitForCount("Input.dispatchTouchEvent", 2);
+            var events = server.MessagesOf("Input.dispatchTouchEvent");
+            Assert.AreEqual("touchMove", (string)events[1].Params["type"]);
+            Assert.AreEqual(1.016, (double)events[1].Params["timestamp"], 1e-6);
+            Assert.AreEqual(200.0, (double)events[1].Params["touchPoints"][0]["y"], 0.01);
+            Assert.AreEqual((int)events[0].Params["touchPoints"][0]["id"], (int)events[1].Params["touchPoints"][0]["id"]);
+        }
+
+        [Test]
+        public void TouchUp_SendsTouchEndWithoutPoints()
+        {
+            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchUp(new Vector2(0.5f, 0.5f), 1.1);
+
+            server.WaitForCount("Input.dispatchTouchEvent", 2);
+            var up = server.MessagesOf("Input.dispatchTouchEvent")[1];
+            Assert.AreEqual("touchEnd", (string)up.Params["type"]);
+            Assert.AreEqual(0, ((Newtonsoft.Json.Linq.JArray)up.Params["touchPoints"]).Count);
+        }
+
+        [Test]
+        public void Touch_DoesNotEnableTouchEmulation()
+        {
+            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchUp(new Vector2(0.5f, 0.5f), 1.1);
+
+            server.WaitForCount("Input.dispatchTouchEvent", 2);
+            Assert.IsEmpty(server.MessagesOf("Emulation.setTouchEmulationEnabled"));
         }
 
         [Test]
@@ -145,8 +146,9 @@ namespace XRChromeWebview.Tests
             while (backend.IsConnected && System.DateTime.UtcNow < end) System.Threading.Thread.Sleep(10);
 
             Assert.Throws<System.InvalidOperationException>(() => backend.PointerMove(Vector2.zero));
-            Assert.Throws<System.InvalidOperationException>(() => backend.PointerDown(Vector2.zero, PointerButton.Left));
-            Assert.Throws<System.InvalidOperationException>(() => backend.PointerUp(Vector2.zero, PointerButton.Left));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchDown(Vector2.zero, 0));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchMove(Vector2.zero, 0));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchUp(Vector2.zero, 0));
             Assert.Throws<System.InvalidOperationException>(() => backend.Scroll(Vector2.zero, Vector2.one));
             Assert.Throws<System.InvalidOperationException>(() => backend.InsertText("x"));
             Assert.Throws<System.InvalidOperationException>(() => backend.Key(BrowserKey.Tab));

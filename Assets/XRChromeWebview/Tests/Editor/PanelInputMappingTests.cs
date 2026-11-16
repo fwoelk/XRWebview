@@ -54,32 +54,33 @@ namespace XRChromeWebview.Tests
             Assert.AreEqual(400f, d.y, 1e-3f);
         }
 
+        static readonly Vector2 Page = new Vector2(1280f, 720f);
+
         [Test]
-        public void TryPanelUv_PointOnTheQuad_MapsMeshSpaceToTextureCoordinates()
+        public void PageUv_MapsLocalPixelsToTextureCoordinates_WithVFlipped()
         {
-            // Unity's Quad spans -0.5..0.5 with uv (0,0) at the bottom left.
-            Assert.IsTrue(PanelInputMapping.TryPanelUv(new Vector3(-0.5f, -0.5f, 0f), out var bottomLeft));
-            Assert.AreEqual(Vector2.zero, bottomLeft);
-            Assert.IsTrue(PanelInputMapping.TryPanelUv(new Vector3(0.25f, 0f, 0.001f), out var uv));
-            Assert.AreEqual(new Vector2(0.75f, 0.5f), uv);
+            // UI Toolkit's origin is the top left with y down; texture coordinates start at the bottom left.
+            Assert.AreEqual(new Vector2(0f, 1f), PanelInputMapping.PageUv(new Vector2(0f, 0f), Page));
+            Assert.AreEqual(new Vector2(1f, 0f), PanelInputMapping.PageUv(new Vector2(1280f, 720f), Page));
+            Assert.AreEqual(new Vector2(0.25f, 0.5f), PanelInputMapping.PageUv(new Vector2(320f, 360f), Page));
         }
 
         [Test]
-        public void TryPanelUv_OutsideTheQuadOrOffItsSurface_IsFalse()
+        public void PageUv_ClampsToThePageEdge()
         {
-            Assert.IsFalse(PanelInputMapping.TryPanelUv(new Vector3(0.6f, 0f, 0f), out _));
-            Assert.IsFalse(PanelInputMapping.TryPanelUv(new Vector3(0f, -0.51f, 0f), out _));
-            Assert.IsFalse(PanelInputMapping.TryPanelUv(new Vector3(0f, 0f, 0.5f), out _));
+            // XRI releases at a far-away reset position when the ray leaves the page (found in #31).
+            Assert.AreEqual(new Vector2(0f, 0f), PanelInputMapping.PageUv(new Vector2(-2.1e9f, 2.1e9f), Page));
+            Assert.AreEqual(new Vector2(1f, 1f), PanelInputMapping.PageUv(new Vector2(5000f, -40f), Page));
+            Assert.AreEqual(new Vector2(0.5f, 0f), PanelInputMapping.PageUv(new Vector2(640f, 721612f), Page));
         }
 
         [Test]
-        public void DragScroll_PageFollowsTheRay()
+        public void StickFromWheel_RecoversTheRawStickXriSent()
         {
-            var page = new Vector2(1280f, 720f);
-            // Ray moves up a tenth of the Panel: the page scrolls down 72 px, content moves up with the ray.
-            Assert.AreEqual(new Vector2(0f, 72f), PanelInputMapping.DragScroll(new Vector2(0f, 0.1f), page));
-            // Ray moves right a tenth: the page scrolls left 128 px.
-            Assert.AreEqual(new Vector2(-128f, 0f), PanelInputMapping.DragScroll(new Vector2(0.1f, 0f), page));
+            // XRI sends scroll = -stick; stick up scrolls the page up like a wheel up.
+            var stick = PanelInputMapping.StickFromWheel(new Vector2(0f, -1f));
+            Assert.AreEqual(new Vector2(0f, 1f), stick);
+            Assert.AreEqual(new Vector2(0f, -400f), PanelInputMapping.ThumbstickScroll(stick, 0.2f, 800f, 0.5f));
         }
     }
 }

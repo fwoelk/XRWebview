@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace XRChromeWebview
 {
-    /// <summary>Pure mapping helpers between Editor mouse/keyboard input and Backend input.</summary>
+    /// <summary>Pure mapping helpers between Panel input and Backend input.</summary>
     public static class PanelInputMapping
     {
         /// <summary>Drops control characters (\r, \b, \t, ...): Enter, Backspace and Tab are sent as Key events instead.</summary>
@@ -15,25 +15,19 @@ namespace XRChromeWebview
             return sb.ToString();
         }
 
-        const float PanelSurfaceTolerance = 0.05f;
+        /// <summary>
+        /// Position in the page view (UI Toolkit pixels, origin top left, y down) to texture coordinates (V up), clamped to the page.
+        /// XRI releases a press at a far-away reset position when the ray leaves the page; the clamp puts that release at the page edge.
+        /// </summary>
+        public static Vector2 PageUv(Vector2 local, Vector2 size) =>
+            new Vector2(Mathf.Clamp01(local.x / size.x), Mathf.Clamp01(1f - local.y / size.y));
 
-        /// <summary>Point in the Panel's local (Quad mesh) space to texture coordinates; false when the point is not on the Panel's surface.</summary>
-        public static bool TryPanelUv(Vector3 local, out Vector2 uv)
-        {
-            uv = new Vector2(local.x + 0.5f, local.y + 0.5f);
-            return Mathf.Abs(local.z) <= PanelSurfaceTolerance && uv.x >= 0f && uv.x <= 1f && uv.y >= 0f && uv.y <= 1f;
-        }
+        /// <summary>The raw thumbstick value behind a <c>WheelEvent</c> from XRI, which sends the scroll as minus the stick.</summary>
+        public static Vector2 StickFromWheel(Vector2 wheelDelta) => -wheelDelta;
 
         /// <summary>Input System scroll (wheel up = positive y, right = positive x) to CDP wheel delta in page pixels (positive y = page down).</summary>
         public static Vector2 ScrollDelta(Vector2 inputScroll, float pixelsPerUnit) =>
             new Vector2(inputScroll.x, -inputScroll.y) * pixelsPerUnit;
-
-        /// <summary>
-        /// Grabbed-page motion in Panel texture coordinates (V up) to CDP wheel delta in page pixels, so the page follows
-        /// the ray: moving the ray up scrolls the page down (positive y), moving it right scrolls left (negative x).
-        /// </summary>
-        public static Vector2 DragScroll(Vector2 dragUv, Vector2 pagePixels) =>
-            new Vector2(-dragUv.x * pagePixels.x, dragUv.y * pagePixels.y);
 
         /// <summary>
         /// Thumbstick deflection held for <paramref name="deltaTime"/> to CDP wheel delta in page pixels. Push up scrolls the page up,

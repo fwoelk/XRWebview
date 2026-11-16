@@ -18,30 +18,20 @@ namespace XRChromeWebview.Tests
             Assert.AreEqual(ReticleShape.IBeam, PointerFeedback.Reticle(PointerState.Idle, TextField));
         }
 
-        [TestCase(PointerState.Pressed)]
-        [TestCase(PointerState.Dragging)]
-        public void Reticle_WhilePressed_IsPressedWhateverIsUnderneath(PointerState state)
+        [Test]
+        public void Reticle_WhileTouching_IsPressedWhateverIsUnderneath()
         {
             foreach (var hover in new[] { None, Clickable, TextField })
-                Assert.AreEqual(ReticleShape.Pressed, PointerFeedback.Reticle(state, hover));
+                Assert.AreEqual(ReticleShape.Pressed, PointerFeedback.Reticle(PointerState.Touching, hover));
         }
 
         [Test]
-        public void Reticle_WhileGrabbing_IsGrabWhateverIsUnderneath()
+        public void StatusLink_ShownOnlyOverALink()
         {
-            foreach (var hover in new[] { None, Clickable, TextField })
-                Assert.AreEqual(ReticleShape.Grab, PointerFeedback.Reticle(PointerState.Grabbing, hover));
-        }
-
-        [Test]
-        public void StatusLink_ShownOnlyOverALinkWhileNotGrabbing()
-        {
-            Assert.AreEqual("https://example.com/a", PointerFeedback.StatusLink(PointerState.Idle, Link));
-            Assert.AreEqual("https://example.com/a", PointerFeedback.StatusLink(PointerState.Pressed, Link));
-            Assert.IsNull(PointerFeedback.StatusLink(PointerState.Grabbing, Link));
-            Assert.IsNull(PointerFeedback.StatusLink(PointerState.Idle, Clickable));
-            Assert.IsNull(PointerFeedback.StatusLink(PointerState.Idle, None));
-            Assert.IsNull(PointerFeedback.StatusLink(PointerState.Idle, TextField));
+            Assert.AreEqual("https://example.com/a", PointerFeedback.StatusLink(Link));
+            Assert.IsNull(PointerFeedback.StatusLink(Clickable));
+            Assert.IsNull(PointerFeedback.StatusLink(None));
+            Assert.IsNull(PointerFeedback.StatusLink(TextField));
         }
 
         [Test]
