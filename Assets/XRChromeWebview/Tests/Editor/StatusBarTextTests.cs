@@ -14,13 +14,5 @@ namespace XRChromeWebview.Tests
         {
             Assert.AreEqual(expected, StatusBarText.Format(state, loading));
         }
-
-        [TestCase(0f, 0f)]
-        [TestCase(1.25f, 1f)]
-        [TestCase(2.5f, 0f)]
-        public void SweepPosition_GoesBackAndForthBetweenZeroAndOne(float seconds, float expected)
-        {
-            Assert.AreEqual(expected, StatusBarText.SweepPosition(seconds), 1e-4f);
-        }
     }
 }

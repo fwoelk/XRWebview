@@ -1,13 +1,11 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace XRChromeWebview
 {
     /// <summary>
-    /// The Toolbar above the Panel: Back, Forward, Reload and the current page address. Pressed by the right Controller ray
-    /// (trigger) and by the mouse; the right controller's B button goes Back. Added to the Panel by <see cref="BrowserPanel"/>.
-    /// The ray is intersected with the Panel plane here, so the Toolbar needs no colliders.
+    /// The Toolbar above the Panel: Back, Forward, Reload and the current page address. Operated by the pointing devices
+    /// registered with the Panel (<see cref="IPanelPointerSource"/>, today the Controller ray); their Back button goes Back. Added to the Panel by <see cref="BrowserPanel"/>.
     /// </summary>
     public sealed class PanelToolbar : MonoBehaviour
     {
@@ -21,7 +19,7 @@ namespace XRChromeWebview
         /// <summary>Shows the text being typed in the URL field as it changes; null ends editing and shows the page address again.</summary>
         public static void ShowTypedAddress(string text) => AddressTyped?.Invoke(text);
 
-        const float FlashSeconds = 0.3f;
+        const float FlashSeconds = 0.6f, MaxWorkSeconds = 4f; // the icon pulses at least FlashSeconds, until the page has loaded, at most MaxWorkSeconds
         const int ShownAddressChars = 48;
 
         BrowserPanel panel;
@@ -30,15 +28,13 @@ namespace XRChromeWebview
         TextMesh addressText;
         string address = "";
         IBrowserBackend subscribedTo;
-        ControllerRayPanelInput rayInput;
         PanelReticle reticle;
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
         ToolbarItem pressedItem, flashItem;
-        float flashUntil;
+        float flashUntil, workUntil;
+        readonly TextMesh[] labels = new TextMesh[5];
         string typedAddress; // null when the field is not being edited
         bool wasDown;
-        readonly InputAction selectAction = new InputAction("Toolbar Select", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
-        readonly InputAction backAction = new InputAction("Toolbar Back", InputActionType.Button, "<XRController>{RightHand}/{SecondaryButton}");
 
         public static PanelToolbar Create(BrowserPanel panel)
         {
@@ -79,8 +75,10 @@ namespace XRChromeWebview
                 text.alignment = isAddress ? TextAlignment.Left : TextAlignment.Center;
                 label.transform.localPosition = new Vector3(isAddress ? c.x - size.x / 2f + 0.015f : c.x, c.y, -0.002f);
                 if (isAddress) { addressText = text; text.text = address; }
-                else text.text = Label(item);
+                else { text.text = Label(item); labels[(int)item] = text; }
             }
+            // The Controller ray's end point exists only on XRI interactables: make the Panel and the Toolbar buttons one (colliders of the children included).
+            if (GetComponent<XRBaseInteractable>() == null) gameObject.AddComponent<XRSimpleInteractable>();
         }
 
         static string Label(ToolbarItem item)
@@ -95,18 +93,14 @@ namespace XRChromeWebview
 
         void OnEnable()
         {
-            selectAction.Enable();
-            backAction.Enable();
             AddressTyped += OnAddressTyped;
         }
 
         void OnDisable()
         {
-            selectAction.Disable();
-            backAction.Disable();
             AddressTyped -= OnAddressTyped;
             if (reticle != null) reticle.Hide(this);
-            if (subscribedTo != null) subscribedTo.UrlChanged -= OnUrl;
+            if (subscribedTo != null) { subscribedTo.UrlChanged -= OnUrl; subscribedTo.Loaded -= OnLoaded; }
             subscribedTo = null;
         }
 
@@ -115,20 +109,24 @@ namespace XRChromeWebview
             if (materials[1] == null || panel == null) return;
             if (panel.Backend != subscribedTo)
             {
-                if (subscribedTo != null) subscribedTo.UrlChanged -= OnUrl;
+                if (subscribedTo != null) { subscribedTo.UrlChanged -= OnUrl; subscribedTo.Loaded -= OnLoaded; }
                 subscribedTo = panel.Backend;
-                if (subscribedTo != null) subscribedTo.UrlChanged += OnUrl;
+                if (subscribedTo != null) { subscribedTo.UrlChanged += OnUrl; subscribedTo.Loaded += OnLoaded; }
             }
 
-            // The Controller ray wins while it is on the Toolbar or holds the trigger; otherwise the mouse (Editor, desktop) is used.
-            bool rayValid = TryRayPoint(out var local);
-            var item = rayValid ? layout.HitTest(local) : ToolbarItem.None;
-            bool down = rayValid && selectAction.IsPressed();
-            if (item == ToolbarItem.None && !down && Mouse.current != null && TryMousePoint(out var mouseLocal))
+            // The first pointing device that is on the Toolbar or holds its button wins, so a Controller ray and the mouse do not fight.
+            Vector2 local = default;
+            var item = ToolbarItem.None;
+            bool down = false, back = false;
+            foreach (var source in panel.PointerSources)
             {
-                local = mouseLocal;
-                item = layout.HitTest(local);
-                down = Mouse.current.leftButton.isPressed;
+                back |= source.BackPressedThisFrame;
+                if (item != ToolbarItem.None || down) continue;
+                bool valid = PanelPointing.TryLocal(source, transform, out var l);
+                var hitItem = valid ? layout.HitTest(l) : ToolbarItem.None;
+                bool pressed = valid && source.Select;
+                if (hitItem == ToolbarItem.None && !pressed) continue;
+                local = l; item = hitItem; down = pressed;
             }
             if (down && !wasDown) pressedItem = item;
             if (!down && wasDown)
@@ -144,13 +142,15 @@ namespace XRChromeWebview
                 var s = transform.localScale;
                 FeedbackOutput.Instance.Play(cues, transform.TransformPoint(new Vector3(c.x / s.x, c.y / s.y, 0f)));
             }
-            // A pulse on the activated button while its action is running (and for a moment after the press).
-            bool working = Time.time < flashUntil || (flashItem != ToolbarItem.Address && subscribedTo != null && subscribedTo.IsLoading);
             for (var i = ToolbarItem.Back; i <= ToolbarItem.Address; i++)
+                materials[(int)i].color = i == pressedItem && down ? Pressed : i == item ? Hover : Idle;
+
+            // While the activated button's action is working, its icon fades in and out.
+            bool working = Time.time < workUntil;
+            for (var i = ToolbarItem.Back; i <= ToolbarItem.Reload; i++)
             {
-                var color = i == pressedItem && down ? Pressed : i == item ? Hover : Idle;
-                if (i == flashItem && working) color = Color.Lerp(Hover, Pressed, 0.5f + 0.5f * Mathf.Sin(Time.time * 14f));
-                materials[(int)i].color = color;
+                float alpha = i == flashItem && working ? 0.5f + 0.5f * Mathf.Sin(Time.time * 8f) : 1f;
+                labels[(int)i].color = new Color(1f, 1f, 1f, alpha);
             }
 
             if (reticle == null) reticle = PanelReticle.GetOrCreate(transform, GetComponent<Renderer>().sharedMaterial);
@@ -162,13 +162,19 @@ namespace XRChromeWebview
             }
             else reticle.Hide(this);
 
-            if (backAction.WasPressedThisFrame()) Activate(ToolbarItem.Back);
+            if (back) Activate(ToolbarItem.Back);
         }
 
         void OnUrl(string url)
         {
             address = url ?? "";
+            OnLoaded(); // Back and Forward may send no load event, but the address changes
             if (typedAddress == null) ShowAddress();
+        }
+
+        void OnLoaded()
+        {
+            if (Time.time < workUntil) workUntil = Mathf.Max(Time.time, flashUntil);
         }
 
         void OnAddressTyped(string text)
@@ -191,6 +197,7 @@ namespace XRChromeWebview
         {
             flashItem = item;
             flashUntil = Time.time + FlashSeconds;
+            workUntil = item == ToolbarItem.Address ? 0f : Time.time + MaxWorkSeconds;
             if (item == ToolbarItem.Address) { AddressClicked?.Invoke(address); return; }
             if (!panel.TryGetConnectedBackend(out var backend)) return;
             switch (item)
@@ -199,38 +206,6 @@ namespace XRChromeWebview
                 case ToolbarItem.Forward: backend.Forward(); break;
                 case ToolbarItem.Reload: backend.Reload(); break;
             }
-        }
-
-        // Where the Controller ray's curve ends, if that is on the Panel plane (the Toolbar buttons have colliders).
-        bool TryRayPoint(out Vector2 local)
-        {
-            local = default;
-            if (rayInput == null) rayInput = FindFirstObjectByType<ControllerRayPanelInput>();
-            if (rayInput == null || rayInput.Interactor == null || rayInput.Interactor.TryGetCurveEndPoint(out var end) == EndPointType.None) return false;
-            var plane = new Plane(-transform.forward, transform.position);
-            if (Mathf.Abs(plane.GetDistanceToPoint(end)) > 0.03f) return false;
-            var p = transform.InverseTransformPoint(end);
-            local = new Vector2(p.x * transform.localScale.x, p.y * transform.localScale.y);
-            return true;
-        }
-
-        bool TryMousePoint(out Vector2 local)
-        {
-            local = default;
-            var cam = Camera.main;
-            if (cam == null) return false;
-            return TryPlanePoint(cam.ScreenPointToRay(Mouse.current.position.ReadValue()), out local);
-        }
-
-        // Meters from the Panel center on the Panel plane (y up).
-        bool TryPlanePoint(Ray ray, out Vector2 local)
-        {
-            local = default;
-            var plane = new Plane(-transform.forward, transform.position);
-            if (!plane.Raycast(ray, out float t)) return false;
-            var p = transform.InverseTransformPoint(ray.GetPoint(t));
-            local = new Vector2(p.x * transform.localScale.x, p.y * transform.localScale.y);
-            return true;
         }
     }
 }

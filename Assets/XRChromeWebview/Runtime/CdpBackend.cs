@@ -137,6 +137,11 @@ namespace XRChromeWebview
                     if (mainFrameId != null && loadingFrame != mainFrameId) break;
                     mainThread.Enqueue(() => { IsLoading = true; LoadingStarted?.Invoke(); });
                     break;
+                case "Page.frameStoppedLoading":
+                    // History and same-document navigations may send no load event; the main frame stopping is the end of loading too.
+                    if (mainFrameId != null && (string)p["frameId"] != mainFrameId) break;
+                    mainThread.Enqueue(() => IsLoading = false);
+                    break;
                 case "Page.loadEventFired":
                     mainThread.Enqueue(() => { IsLoading = false; Loaded?.Invoke(); });
                     break;

@@ -109,6 +109,19 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void IsLoading_EndsWhenTheMainFrameStopsLoading_EvenWithoutLoadEvent()
+        {
+            Connect("main");
+
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "main" });
+            WaitPumped(() => backend.IsLoading);
+            server.EmitEvent("Page.frameStoppedLoading", new JObject { ["frameId"] = "ad-iframe" });
+            server.EmitEvent("Page.frameStartedLoading", new JObject { ["frameId"] = "ad-iframe" }); // barrier: processed in order
+            server.EmitEvent("Page.frameStoppedLoading", new JObject { ["frameId"] = "main" });
+            WaitPumped(() => !backend.IsLoading);
+        }
+
+        [Test]
         public void IsLoading_IgnoresSubFramesOfTheMainFrame()
         {
             Connect("main");

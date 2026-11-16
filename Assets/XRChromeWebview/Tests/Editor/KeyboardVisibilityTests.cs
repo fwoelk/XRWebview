@@ -17,8 +17,8 @@ namespace XRChromeWebview.Tests
             => Assert.AreEqual(KeyboardAction.OpenForPage, KeyboardVisibility.OnPageFocus(true, isOpen: true, KeyboardTarget.Address));
 
         [Test]
-        public void PageFieldBlurred_WhileOpenForPage_KeepsKeyboardOpen()
-            => Assert.AreEqual(KeyboardAction.None,KeyboardVisibility.OnPageFocus(false, isOpen: true, KeyboardTarget.Page));
+        public void PageFieldBlurred_WhileOpenForPage_Closes()
+            => Assert.AreEqual(KeyboardAction.Close, KeyboardVisibility.OnPageFocus(false, isOpen: true, KeyboardTarget.Page));
 
         [Test]
         public void PageFieldBlurred_WhileOpenForAddress_KeepsKeyboard()
@@ -29,9 +29,9 @@ namespace XRChromeWebview.Tests
             => Assert.AreEqual(KeyboardAction.None, KeyboardVisibility.OnPageFocus(false, isOpen: false, KeyboardTarget.Page));
 
         [Test]
-        public void ToggleButton_OpensWhenClosedAndClosesWhenOpen()
+        public void ToggleButton_OnlyHidesTheKeyboard()
         {
-            Assert.AreEqual(KeyboardAction.OpenForPage, KeyboardVisibility.OnToggle(isOpen: false));
+            Assert.AreEqual(KeyboardAction.None, KeyboardVisibility.OnToggle(isOpen: false));
             Assert.AreEqual(KeyboardAction.Close, KeyboardVisibility.OnToggle(isOpen: true));
         }
     }

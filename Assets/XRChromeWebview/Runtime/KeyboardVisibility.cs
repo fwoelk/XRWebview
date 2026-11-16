@@ -13,17 +13,18 @@ namespace XRChromeWebview
         public void LeftAddress() => Target = KeyboardTarget.Page;
     }
 
-    /// <summary>When the Spatial Keyboard opens and closes: the page's text-field focus reports and the A button. The Toolbar URL field opens it separately, as <see cref="KeyboardTarget.Address"/>.</summary>
+    /// <summary>When the Spatial Keyboard opens and closes: the page's text-field focus reports; A only hides it. The Toolbar URL field opens it separately, as <see cref="KeyboardTarget.Address"/>.</summary>
     public static class KeyboardVisibility
     {
         public static KeyboardAction OnPageFocus(bool focused, bool isOpen, KeyboardTarget target)
         {
-            // Losing focus never closes the keyboard: it stays until Return (submit) or A.
+            // The keyboard is only there while a text field has focus.
             // A field gaining focus while the keyboard is open for the page starts the keyboard text afresh for that field.
             if (focused) return isOpen && target == KeyboardTarget.Page ? KeyboardAction.ClearForPage : KeyboardAction.OpenForPage;
-            return KeyboardAction.None;
+            return isOpen && target == KeyboardTarget.Page ? KeyboardAction.Close : KeyboardAction.None;
         }
 
-        public static KeyboardAction OnToggle(bool isOpen) => isOpen ? KeyboardAction.Close : KeyboardAction.OpenForPage;
+        /// <summary>A hides the keyboard; it never opens it, since the keyboard belongs to a focused text field.</summary>
+        public static KeyboardAction OnToggle(bool isOpen) => isOpen ? KeyboardAction.Close : KeyboardAction.None;
     }
 }

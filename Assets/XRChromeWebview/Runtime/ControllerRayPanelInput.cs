@@ -10,9 +10,9 @@ namespace XRChromeWebview
     /// Drives a <see cref="BrowserPanel"/> from one XRI controller ray (Near-Far Interactor): where the ray ends on the Panel
     /// becomes the Pointer, a right trigger tap clicks, holding the trigger and moving the ray is a mouse drag, holding the grip grabs and scrolls the page,
     /// and the right thumbstick scrolls too. Buttons are read from own actions so they do not depend on the sample's
-    /// interactor bindings. Uses the same Backend pointer calls as <see cref="MouseKeyboardPanelInput"/>.
+    /// interactor bindings. Calls the Backend pointer methods directly.
     /// </summary>
-    public sealed class ControllerRayPanelInput : MonoBehaviour
+    public sealed class ControllerRayPanelInput : MonoBehaviour, IPanelPointerSource
     {
         [SerializeField] BrowserPanel panel;
         [SerializeField] NearFarInteractor interactor;
@@ -20,6 +20,7 @@ namespace XRChromeWebview
         [SerializeField] InputAction selectAction = new InputAction("Panel Select", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         [SerializeField] InputAction grabAction = new InputAction("Panel Grab", InputActionType.Button, "<XRController>{RightHand}/{GripButton}");
         [SerializeField] InputAction scrollAction = new InputAction("Panel Scroll", InputActionType.Value, "<XRController>{RightHand}/{Primary2DAxis}", expectedControlType: "Vector2");
+        readonly InputAction backAction = new InputAction("Panel Back", InputActionType.Button, "<XRController>{RightHand}/{SecondaryButton}");
         [Tooltip("Page pixels per second at full thumbstick deflection.")]
         [SerializeField] float scrollPixelsPerSecond = 1200f;
         [SerializeField] float scrollDeadzone = 0.2f;
@@ -31,11 +32,15 @@ namespace XRChromeWebview
         PanelReticle reticle;
         bool rayWasOnPanel;
 
-        public NearFarInteractor Interactor => interactor;
+        bool IPanelPointerSource.Select => selectAction.IsPressed();
+        bool IPanelPointerSource.BackPressedThisFrame => backAction.WasPressedThisFrame();
+        bool IPanelPointerSource.TryGetPoint(out Vector3 world) => TryRayEnd(out world);
 
         void Awake()
         {
             if (interactor == null) interactor = GetComponent<NearFarInteractor>();
+            // Also the analog grip, in case a controller profile does not map the GripButton usage.
+            grabAction.AddBinding("<XRController>{RightHand}/grip");
         }
 
         void Start()
@@ -56,6 +61,8 @@ namespace XRChromeWebview
             selectAction.Enable();
             grabAction.Enable();
             scrollAction.Enable();
+            backAction.Enable();
+            if (panel != null) panel.AddPointerSource(this);
         }
 
         void OnDisable()
@@ -63,8 +70,17 @@ namespace XRChromeWebview
             selectAction.Disable();
             grabAction.Disable();
             scrollAction.Disable();
+            backAction.Disable();
+            if (panel != null) panel.RemovePointerSource(this);
             if (reticle != null) reticle.Hide(this);
             if (panel != null) panel.PointerOver = false;
+        }
+
+        /// <summary>Where the Controller ray's curve ends. The interactor reports an end point only for XRI interactables and UI, so the Panel carries an <see cref="UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable"/> (added by <see cref="PanelToolbar"/>).</summary>
+        bool TryRayEnd(out Vector3 end)
+        {
+            end = default;
+            return interactor != null && interactor.TryGetCurveEndPoint(out end) != EndPointType.None;
         }
 
         void Update()
@@ -74,7 +90,7 @@ namespace XRChromeWebview
 
             // The interactor's own curve end point, not a straight ray: the visible ray and reticle follow the curve.
             Vector2 uv = default;
-            bool hit = interactor.TryGetCurveEndPoint(out var end) != EndPointType.None
+            bool hit = TryRayEnd(out var end)
                 && PanelInputMapping.TryPanelUv(panel.transform.InverseTransformPoint(end), out uv);
 
             var step = pointer.Step(hit, uv, selectAction.IsPressed(), grabAction.IsPressed(), Time.deltaTime);
@@ -84,7 +100,7 @@ namespace XRChromeWebview
             if (step.Drag != Vector2.zero) backend.Scroll(step.Uv, PanelInputMapping.DragScroll(step.Drag, panel.ViewportSize));
 
             if (reticle == null) reticle = PanelReticle.GetOrCreate(panel.transform, panel.GetComponent<Renderer>().sharedMaterial);
-            // Only write the Panel's Pointer state while the ray is (or just was) on the Panel, so a mouse in the Editor is not overwritten.
+            // Only write the Panel's Pointer state while the ray is (or just was) on the Panel.
             if (hit || rayWasOnPanel)
             {
                 panel.PointerOver = hit;

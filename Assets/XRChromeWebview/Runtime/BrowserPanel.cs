@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace XRChromeWebview
@@ -38,6 +39,15 @@ namespace XRChromeWebview
         public event Action PagePressed;
 
         public void NotifyPagePressed() => PagePressed?.Invoke();
+
+        readonly List<IPanelPointerSource> pointerSources = new List<IPanelPointerSource>();
+
+        /// <summary>The pointing devices that currently point at this Panel, in registration order; the Toolbar reads them.</summary>
+        public IReadOnlyList<IPanelPointerSource> PointerSources => pointerSources;
+
+        public void AddPointerSource(IPanelPointerSource source) { if (!pointerSources.Contains(source)) pointerSources.Add(source); }
+
+        public void RemovePointerSource(IPanelPointerSource source) => pointerSources.Remove(source);
 
         /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
         public bool PointerOver { get; set; }

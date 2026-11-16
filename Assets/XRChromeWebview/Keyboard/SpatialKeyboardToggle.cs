@@ -22,6 +22,10 @@ namespace XRChromeWebview
         readonly KeyboardTargetTracker target = new KeyboardTargetTracker();
         string sentText = ""; // keyboard text already typed into the page field
         bool suppressTyping;
+        bool pageFieldFocused;
+        float lastKeyPressTime = float.NegativeInfinity;
+        Coroutine pendingBlur;
+        const float BlurDelay = 0.4f, KeyPressGrace = 0.6f;
 
         void Awake()
         {
@@ -46,8 +50,11 @@ namespace XRChromeWebview
             keyboard.onTextUpdated.AddListener(OnTextUpdated);
         }
 
-        static void OnKeyPressed(KeyboardKeyEventArgs args) =>
+        void OnKeyPressed(KeyboardKeyEventArgs args)
+        {
+            lastKeyPressTime = Time.unscaledTime;
             FeedbackOutput.Instance.Play(new FeedbackCues(HapticCue.Click, SoundCue.Click), args.key.transform.position);
+        }
 
         void OnDisable()
         {
@@ -85,7 +92,13 @@ namespace XRChromeWebview
             sentText = args.keyboardText;
         }
 
-        void OnPagePressed() => target.LeftAddress();
+        // Clicking the page while the URL field is being edited ends the edit and hides the keyboard.
+        void OnPagePressed()
+        {
+            bool editingAddress = target.Target == KeyboardTarget.Address && keyboard.isOpen;
+            target.LeftAddress();
+            if (editingAddress) keyboard.Close();
+        }
 
         /// <summary>Opens the keyboard with the current address editable; submitting loads it (or searches) instead of typing into the page.</summary>
         public void OpenForAddress(string currentAddress)
@@ -104,8 +117,23 @@ namespace XRChromeWebview
         // The keyboard follows text-field focus on the page; A still toggles it by hand.
         void OnPageFocusChanged(bool focused)
         {
-            Apply(KeyboardVisibility.OnPageFocus(focused, keyboard.isOpen, target.Target));
-            target.LeftAddress();
+            pageFieldFocused = focused;
+            if (focused)
+            {
+                if (pendingBlur != null) { StopCoroutine(pendingBlur); pendingBlur = null; }
+                Apply(KeyboardVisibility.OnPageFocus(true, keyboard.isOpen, target.Target));
+                target.LeftAddress();
+            }
+            else if (pendingBlur == null) pendingBlur = StartCoroutine(CloseAfterBlur());
+        }
+
+        // Losing focus hides the keyboard, unless focus returns at once (switching fields) or the loss comes with a key press on the keyboard itself.
+        System.Collections.IEnumerator CloseAfterBlur()
+        {
+            yield return new WaitForSecondsRealtime(BlurDelay);
+            pendingBlur = null;
+            if (pageFieldFocused || Time.unscaledTime - lastKeyPressTime < KeyPressGrace) yield break;
+            Apply(KeyboardVisibility.OnPageFocus(false, keyboard.isOpen, target.Target));
         }
 
         void Apply(KeyboardAction action)
