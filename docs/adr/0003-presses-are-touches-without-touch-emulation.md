@@ -10,6 +10,7 @@ A press of the Controller ray or poke on the Panel is sent to the Remote Browser
 
 - There is no text selection. Raw touch events cannot long-press (a held touch comes out as a click); only `Input.synthesizeTapGesture` with a fixed duration can, and that would need a delay before every press.
 - `IBrowserBackend` offers touch down, move and up instead of mouse buttons; `PointerMove` stays for hover and `Scroll` for the thumbstick.
+- Touches fix how Chrome reads a drag, not how current the picture is. On the Quest a held drag still visibly trails the hand, because the page can only be as current as the last Frame; Chrome's momentum after release works (#31). Reducing that lag is #35.
 
 ## Considered options
 

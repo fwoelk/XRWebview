@@ -10,3 +10,6 @@ The Panel was a textured Quad whose pointing input read the controller buttons t
 
 - Do not add `InputAction`s for pointing at the Panel. B (Back), A (keyboard) and the Spatial Keyboard (uGUI) stay outside UI Toolkit.
 - The page view takes only tracked pointer events and ignores `pointerType == mouse`, because the XR Interaction Simulator is driven by the mouse. There is no Editor mouse path.
+- The page view does not use `ClickEvent`: UI Toolkit raises it for mouse clicks too, so the `pointerType` filter would not cover it (#31).
+- A press ends when the ray leaves the page: XRI then sends the release at once, at a far-away reset position, not when the trigger is let go. Pointer capture routes that release to the page view, which clamps it to the page edge, so a drag that overshoots stops scrolling at the edge. Keeping the press alive would need our own trigger reading, a second input owner (#31).
+- Ray and poke both arrive as `pointerType` `tracked` and are told apart only by `pointerId`.
