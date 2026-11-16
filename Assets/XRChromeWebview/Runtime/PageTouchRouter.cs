@@ -22,8 +22,12 @@ namespace XRChromeWebview
         readonly Func<double> clock;
         readonly float scrollDeadzone, scrollPixelsPerSecond;
         readonly HashSet<int> over = new HashSet<int>();
+        readonly Dictionary<int, Vector2> lastClaim = new Dictionary<int, Vector2>();
         int owner = None, hover = None;
         Vector2 touchUv, hoverUv;
+
+        /// <summary>Texture-coordinate distance a pointer must move to take the hover from another pointer (about 2.5 page pixels).</summary>
+        const float ClaimDistance = 0.002f;
 
         /// <param name="backend">The connected Backend, or null while there is none; input is dropped then.</param>
         /// <param name="clock">Seconds since the Unix epoch at the Unity frame, for the touch timestamps.</param>
@@ -77,6 +81,9 @@ namespace XRChromeWebview
                 b.TouchMove(uv, clock());
                 return;
             }
+            // XRI moves every pointer every frame, also a resting hand: only a pointer that really moved takes the hover over.
+            if (pointer != hover && lastClaim.TryGetValue(pointer, out var claimed) && (uv - claimed).sqrMagnitude < ClaimDistance * ClaimDistance) return;
+            lastClaim[pointer] = uv;
             hover = pointer;
             hoverUv = uv;
             if (owner == None) b.PointerMove(uv);
@@ -102,6 +109,7 @@ namespace XRChromeWebview
         public void Leave(int pointer)
         {
             over.Remove(pointer);
+            lastClaim.Remove(pointer);
             if (pointer == owner || pointer != hover) return;
             if (owner != None) { hover = None; return; }
             var b = backend();

@@ -108,6 +108,47 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void MovingWithinATextField_ReportsTextFieldOnce_WithoutFlicker()
+        {
+            backend.PointerMove(Uv(100, 300));
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.TextField, hovers[0].Kind);
+
+            // XRI sends a move every frame, also while the ray is still and while it drifts inside the field.
+            for (int i = 0; i < 60; i++)
+            {
+                backend.PointerMove(Uv(100 + i % 7, 300 + i % 5));
+                Thread.Sleep(8);
+                backend.Pump();
+            }
+            Thread.Sleep(300);
+            backend.Pump();
+
+            Assert.AreEqual(1, hovers.Count, "the Hover target changed while the Pointer stayed in the text field");
+        }
+
+        [Test]
+        public void MovingWithinAFocusedTextField_ReportsTextFieldOnce_WithoutFlicker()
+        {
+            backend.PointerMove(Uv(100, 300));
+            WaitPumped(() => hovers.Count == 1);
+            Tap(Uv(100, 300));
+            WaitPumped(() => focuses.Count == 1);
+            int before = hovers.Count;
+
+            for (int i = 0; i < 60; i++)
+            {
+                backend.PointerMove(Uv(100 + i % 7, 300 + i % 5));
+                Thread.Sleep(8);
+                backend.Pump();
+            }
+            Thread.Sleep(300);
+            backend.Pump();
+
+            CollectionAssert.AreEqual(new[] { HoverKind.TextField }, hovers.GetRange(before - 1, hovers.Count - before + 1).ConvertAll(h => h.Kind));
+        }
+
+        [Test]
         public void MovingThePointerOffThePage_ClearsTheHoverTarget()
         {
             backend.PointerMove(Uv(100, 100));

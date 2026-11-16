@@ -95,13 +95,33 @@ namespace XRChromeWebview.Tests
         [Test]
         public void HoverFollowsTheMostRecentlyMovedPointer()
         {
+            var a2 = new Vector2(0.3f, 0.5f);
             router.Move(1, A);
             router.Move(2, B);
-            router.Move(1, A);
+            router.Move(1, a2);
 
-            CollectionAssert.AreEqual(new[] { "move 0.25,0.5", "move 0.75,0.5", "move 0.25,0.5" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "move 0.25,0.5", "move 0.75,0.5", "move 0.3,0.5" }, backend.Calls);
             Assert.IsTrue(router.TryGetPointer(out var uv));
-            Assert.AreEqual(A, uv);
+            Assert.AreEqual(a2, uv);
+        }
+
+        [Test]
+        public void AStillPointer_ResendingItsPosition_DoesNotTakeTheHoverBack()
+        {
+            // XRI sends a move for every pointer every frame, also for a resting hand.
+            router.Move(1, A);
+            router.Move(2, B);
+            backend.Calls.Clear();
+
+            for (int i = 0; i < 3; i++)
+            {
+                router.Move(1, A + new Vector2(0.0001f, 0f));
+                router.Move(2, B);
+            }
+
+            CollectionAssert.AreEqual(new[] { "move 0.75,0.5", "move 0.75,0.5", "move 0.75,0.5" }, backend.Calls);
+            Assert.IsTrue(router.TryGetPointer(out var uv));
+            Assert.AreEqual(B, uv);
         }
 
         [Test]
