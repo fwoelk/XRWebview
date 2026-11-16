@@ -55,8 +55,6 @@ namespace XRChromeWebview
                 case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32), 0.7f);
                 case ReticleShape.IBeam:
                     return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)), 1.3f);
-                case ReticleShape.Grab:
-                    return (Merge(GrabRects(0.1f)), Merge(GrabRects(0f)), 1.4f);
                 default: return (RingMesh(0.45f, 1f, 32), RingMesh(0.6f, 0.85f, 32), 1f);
             }
         }
@@ -92,15 +90,6 @@ namespace XRChromeWebview
             new Vector4(-0.12f, -0.8f, 0.12f, 0.8f),
             new Vector4(-0.45f, 0.62f, 0.45f, 0.8f),
             new Vector4(-0.45f, -0.8f, 0.45f, -0.62f));
-
-        // A flat hand: palm, four fingers and a thumb.
-        static Vector4[] GrabRects(float g) => Grow(g,
-            new Vector4(-0.55f, -0.7f, 0.55f, 0.1f),
-            new Vector4(-0.55f, 0.1f, -0.33f, 0.65f),
-            new Vector4(-0.27f, 0.1f, -0.05f, 0.8f),
-            new Vector4(0.05f, 0.1f, 0.27f, 0.75f),
-            new Vector4(0.33f, 0.1f, 0.55f, 0.6f),
-            new Vector4(-0.85f, -0.35f, -0.55f, -0.05f));
 
         static Material AddShape(Transform parent, Material source, Color color, float z, Mesh mesh)
         {

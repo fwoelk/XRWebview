@@ -63,6 +63,14 @@ namespace XRChromeWebview.Tests
         // Centre of a 1280x720 Viewport box starting at (x, y), as Panel texture coordinates.
         static Vector2 Uv(float x, float y) => new Vector2((x + 100f) / 1280f, 1f - (y + 25f) / 720f);
 
+        // A tap as the Panel sends it: touch events with epoch timestamps.
+        void Tap(Vector2 uv)
+        {
+            double t = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+            backend.TouchDown(uv, t);
+            backend.TouchUp(uv, t + 0.05);
+        }
+
         [Test]
         public void PageReports_HoverTargetAndFocus_ForLinkButtonTextFieldAndPlainText()
         {
@@ -80,8 +88,7 @@ namespace XRChromeWebview.Tests
             WaitPumped(() => hovers.Count == 3);
             Assert.AreEqual(HoverKind.TextField, hovers[2].Kind);
 
-            backend.PointerDown(Uv(100, 300), PointerButton.Left);
-            backend.PointerUp(Uv(100, 300), PointerButton.Left);
+            Tap(Uv(100, 300));
             WaitPumped(() => focuses.Count == 1);
             Assert.IsTrue(focuses[0]);
 
@@ -89,8 +96,7 @@ namespace XRChromeWebview.Tests
             WaitPumped(() => hovers.Count == 4);
             Assert.AreEqual(HoverKind.None, hovers[3].Kind);
 
-            backend.PointerDown(Uv(100, 400), PointerButton.Left);
-            backend.PointerUp(Uv(100, 400), PointerButton.Left);
+            Tap(Uv(100, 400));
             WaitPumped(() => focuses.Count == 2);
             Assert.IsFalse(focuses[1]);
 
@@ -99,6 +105,19 @@ namespace XRChromeWebview.Tests
             Thread.Sleep(300);
             backend.Pump();
             Assert.AreEqual(4, hovers.Count);
+        }
+
+        [Test]
+        public void MovingThePointerOffThePage_ClearsTheHoverTarget()
+        {
+            backend.PointerMove(Uv(100, 100));
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.Clickable, hovers[0].Kind);
+
+            backend.PointerMove(PageTouchRouter.OffPage);
+
+            WaitPumped(() => hovers.Count == 2);
+            Assert.AreEqual(HoverKind.None, hovers[1].Kind);
         }
     }
 }

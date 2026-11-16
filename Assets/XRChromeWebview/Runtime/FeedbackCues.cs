@@ -1,8 +1,8 @@
 namespace XRChromeWebview
 {
-    public enum HapticCue { None, Tick, Click, Grab }
+    public enum HapticCue { None, Tick, Click }
 
-    public enum SoundCue { None, Click, Grab, Release }
+    public enum SoundCue { None, Click }
 
     public readonly struct FeedbackCues
     {
@@ -18,8 +18,8 @@ namespace XRChromeWebview
 
     /// <summary>
     /// Decides which haptic and sound cues to fire from the Pointer state and Hover target seen each frame. Cues fire only on
-    /// transitions: hover-enter on a clickable (tick, no sound), press (click pulse and sound), grab start (pulse and sound)
-    /// and grab end (sound only). Nothing continuous, so scrolling is silent.
+    /// transitions: hover-enter on a clickable (tick, no sound) and the start of a Touch (click pulse and sound). Nothing
+    /// continuous, so scrolling is silent.
     /// </summary>
     public sealed class FeedbackCueTracker
     {
@@ -29,15 +29,10 @@ namespace XRChromeWebview
         public FeedbackCues Step(bool overPanel, PointerState state, HoverTarget hover)
         {
             bool overClickable = overPanel && hover.Kind == HoverKind.Clickable;
-            bool pressing = state == PointerState.Pressed || state == PointerState.Dragging;
-            bool wasPressing = previous == PointerState.Pressed || previous == PointerState.Dragging;
+            bool touching = state == PointerState.Touching;
             var cues = new FeedbackCues(HapticCue.None, SoundCue.None);
 
-            if (state == PointerState.Grabbing && previous != PointerState.Grabbing)
-                cues = new FeedbackCues(HapticCue.Grab, SoundCue.Grab);
-            else if (previous == PointerState.Grabbing && state != PointerState.Grabbing)
-                cues = new FeedbackCues(HapticCue.None, SoundCue.Release);
-            else if (pressing && !wasPressing)
+            if (touching && previous != PointerState.Touching)
                 cues = new FeedbackCues(HapticCue.Click, SoundCue.Click);
             else if (state == PointerState.Idle && overClickable && !wasOverClickable)
                 cues = new FeedbackCues(HapticCue.Tick, SoundCue.None);

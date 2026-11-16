@@ -15,7 +15,6 @@ namespace XRChromeWebview
         [Header("Haptics (amplitude 0..1, duration in seconds)")]
         [SerializeField] Vector2 tick = new Vector2(0.1f, 0.02f);
         [SerializeField] Vector2 click = new Vector2(0.6f, 0.04f);
-        [SerializeField] Vector2 grab = new Vector2(0.35f, 0.06f);
 
         [Header("Sounds")]
         [Range(0f, 1f)] [SerializeField] float volume = 0.4f;
@@ -25,7 +24,7 @@ namespace XRChromeWebview
 
         static FeedbackOutput instance;
 
-        AudioClip clickClip, grabClip, releaseClip;
+        AudioClip clickClip;
         AudioSource[] sources;
         int nextSource;
 
@@ -43,8 +42,6 @@ namespace XRChromeWebview
         {
             if (instance == null) instance = this;
             clickClip = Tone("click", 1800f, 1200f, 0.035f);
-            grabClip = Tone("grab", 500f, 800f, 0.09f);
-            releaseClip = Tone("release", 800f, 450f, 0.09f);
             sources = new AudioSource[SourceCount];
             for (int i = 0; i < SourceCount; i++)
             {
@@ -68,11 +65,11 @@ namespace XRChromeWebview
         /// <summary>Fires the haptic on the right controller and the sound at <paramref name="worldPosition"/>.</summary>
         public void Play(FeedbackCues cues, Vector3 worldPosition)
         {
-            var impulse = cues.Haptic == HapticCue.Tick ? tick : cues.Haptic == HapticCue.Click ? click : grab;
+            var impulse = cues.Haptic == HapticCue.Tick ? tick : click;
             if (cues.Haptic != HapticCue.None && XRController.rightHand is XRControllerWithRumble rumble)
                 rumble.SendImpulse(impulse.x, impulse.y);
 
-            var clip = cues.Sound == SoundCue.Click ? clickClip : cues.Sound == SoundCue.Grab ? grabClip : cues.Sound == SoundCue.Release ? releaseClip : null;
+            var clip = cues.Sound == SoundCue.Click ? clickClip : null;
             if (clip == null) return;
             var source = sources[nextSource++ % SourceCount];
             source.transform.position = worldPosition;

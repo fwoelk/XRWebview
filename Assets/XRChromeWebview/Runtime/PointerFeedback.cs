@@ -31,21 +31,16 @@ namespace XRChromeWebview
         }
     }
 
-    public enum PointerState { Idle, Pressed, Dragging, Grabbing }
+    public enum PointerState { Idle, Touching }
 
-    public enum ReticleShape { Ring, FilledRing, IBeam, Pressed, Grab }
+    public enum ReticleShape { Ring, FilledRing, IBeam, Pressed }
 
     /// <summary>Pure rules turning Pointer state and Hover target into what the user sees. Unity components only apply the result.</summary>
     public static class PointerFeedback
     {
         public static ReticleShape Reticle(PointerState state, HoverTarget hover)
         {
-            switch (state)
-            {
-                case PointerState.Grabbing: return ReticleShape.Grab;
-                case PointerState.Pressed:
-                case PointerState.Dragging: return ReticleShape.Pressed;
-            }
+            if (state == PointerState.Touching) return ReticleShape.Pressed;
             switch (hover.Kind)
             {
                 case HoverKind.Clickable: return ReticleShape.FilledRing;
@@ -54,8 +49,7 @@ namespace XRChromeWebview
             }
         }
 
-        /// <summary>The link address for the Status Bar, or null when the Pointer is not over a link (or the page is being grabbed).</summary>
-        public static string StatusLink(PointerState state, HoverTarget hover) =>
-            state == PointerState.Grabbing ? null : hover.Link;
+        /// <summary>The link address for the Status Bar, or null when the Pointer is not over a link.</summary>
+        public static string StatusLink(HoverTarget hover) => hover.Link;
     }
 }

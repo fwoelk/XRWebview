@@ -30,7 +30,6 @@ namespace XRChromeWebview.Tests
         [TestCase(ReticleShape.FilledRing)]
         [TestCase(ReticleShape.IBeam)]
         [TestCase(ReticleShape.Pressed)]
-        [TestCase(ReticleShape.Grab)]
         public void ShapeMeshes_AreNonEmptyAndFaceTheViewer(ReticleShape shape)
         {
             var (outline, accent, scale) = PanelReticle.ShapeMeshes(shape);

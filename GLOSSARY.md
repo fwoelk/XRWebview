@@ -29,7 +29,7 @@ Whatever drives a Remote Browser on behalf of a Panel.
 _Avoid_: Driver, engine, provider
 
 **Pointer**:
-Where a Controller ray (or the mouse in the Editor) hits the Panel, expressed as a position on the Viewport.
+Where a Controller ray or a controller poke hits the Panel, expressed as a position on the Viewport.
 _Avoid_: Cursor, touch point
 
 **Controller ray**:
@@ -44,9 +44,9 @@ _Avoid_: Cursor, crosshair
 What the page reports is under the Pointer: something clickable, a text field, or nothing, plus a link's address.
 _Avoid_: Hovered element, target
 
-**Grab**:
-Holding the grip on the Panel so the page follows the Controller ray and scrolls.
-_Avoid_: Drag scroll, pan
+**Touch**:
+A press of the Controller ray or poke on the Panel, sent to the Remote Browser as a touch: a tap clicks, a drag scrolls. It ends on release or when the Pointer leaves the page.
+_Avoid_: Click, grab, drag scroll
 
 **Toolbar**:
 The strip above the Panel with Back, Forward, Reload and the page address.

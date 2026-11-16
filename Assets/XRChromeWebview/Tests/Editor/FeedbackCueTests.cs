@@ -49,9 +49,8 @@ namespace XRChromeWebview.Tests
         {
             var t = new FeedbackCueTracker();
             t.Step(true, PointerState.Idle, Clickable);
-            Expect(t.Step(true, PointerState.Pressed, Clickable), HapticCue.Click, SoundCue.Click);
-            Expect(t.Step(true, PointerState.Pressed, Clickable), HapticCue.None, SoundCue.None);
-            Expect(t.Step(true, PointerState.Dragging, Clickable), HapticCue.None, SoundCue.None);
+            Expect(t.Step(true, PointerState.Touching, Clickable), HapticCue.Click, SoundCue.Click);
+            Expect(t.Step(true, PointerState.Touching, Clickable), HapticCue.None, SoundCue.None);
             // Releasing back onto the same clickable is not a new hover-enter.
             Expect(t.Step(true, PointerState.Idle, Clickable), HapticCue.None, SoundCue.None);
         }
@@ -60,35 +59,16 @@ namespace XRChromeWebview.Tests
         public void Click_OnPlainContent_StillConfirms()
         {
             var t = new FeedbackCueTracker();
-            Expect(t.Step(true, PointerState.Pressed, None), HapticCue.Click, SoundCue.Click);
+            Expect(t.Step(true, PointerState.Touching, None), HapticCue.Click, SoundCue.Click);
         }
 
         [Test]
         public void HoveringOntoAClickableWhilePressed_DoesNotTick()
         {
             var t = new FeedbackCueTracker();
-            t.Step(true, PointerState.Pressed, None);
-            Expect(t.Step(true, PointerState.Dragging, Clickable), HapticCue.None, SoundCue.None);
+            t.Step(true, PointerState.Touching, None);
+            Expect(t.Step(true, PointerState.Touching, Clickable), HapticCue.None, SoundCue.None);
             Expect(t.Step(true, PointerState.Idle, Clickable), HapticCue.None, SoundCue.None);
-        }
-
-        [Test]
-        public void Grab_StartPulsesWithSound_EndSoundsOnly_NothingWhileScrolling()
-        {
-            var t = new FeedbackCueTracker();
-            Expect(t.Step(true, PointerState.Grabbing, None), HapticCue.Grab, SoundCue.Grab);
-            for (int i = 0; i < 5; i++)
-                Expect(t.Step(true, PointerState.Grabbing, Clickable), HapticCue.None, SoundCue.None);
-            Expect(t.Step(true, PointerState.Idle, Clickable), HapticCue.None, SoundCue.Release);
-            Expect(t.Step(true, PointerState.Idle, Clickable), HapticCue.None, SoundCue.None);
-        }
-
-        [Test]
-        public void GrabEnd_AfterLeavingPanel_StillReleases()
-        {
-            var t = new FeedbackCueTracker();
-            t.Step(true, PointerState.Grabbing, None);
-            Expect(t.Step(false, PointerState.Idle, None), HapticCue.None, SoundCue.Release);
         }
 
         [Test]

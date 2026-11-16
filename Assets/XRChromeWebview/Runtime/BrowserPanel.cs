@@ -4,8 +4,11 @@ using UnityEngine;
 
 namespace XRChromeWebview
 {
-    /// <summary>World-space Panel: owns a Backend, shows its Frames on this object's renderer and keeps the Viewport aspect ratio.</summary>
-    [RequireComponent(typeof(Renderer))]
+    /// <summary>
+    /// World-space Panel: owns a Backend and keeps the Viewport aspect ratio. The Frames are shown, and pointer input is taken, by the
+    /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>). This object stays scaled to (aspect, 1, 1)
+    /// for the Toolbar, Status Bar, Overlay, message and Reticle children (positions in Panel units), until #33 moves them into the document.
+    /// </summary>
     public sealed class BrowserPanel : MonoBehaviour
     {
         /// <summary>Editor-only seam: when <see cref="endpoint"/> is empty, supplies an endpoint (the Editor assembly launches Chrome here).</summary>
@@ -23,11 +26,21 @@ namespace XRChromeWebview
         [SerializeField] int viewportHeight = 720;
         [Tooltip("World height of the Panel in meters; the width follows the Viewport aspect ratio.")]
         [SerializeField] float height = 1f;
+        [Tooltip("The child with the UIDocument. Its scale is set so the page is `height` meters tall (the document is Viewport pixels at 100 pixels per unit).")]
+        [SerializeField] Transform document;
+        [Tooltip("Unlit material the Toolbar, Reticle and message backdrop copy.")]
+        [SerializeField] Material shapeMaterial;
 
         CdpBackend backend;
         PanelMessage panelMessage;
 
         public IBrowserBackend Backend => backend;
+
+        /// <summary>Material for the shapes drawn on the Panel (Toolbar buttons, Reticle, message backdrop).</summary>
+        public Material ShapeMaterial => shapeMaterial;
+
+        /// <summary>Raised after each Frame is decoded into the Backend's texture.</summary>
+        public event Action FrameDecoded;
 
         /// <summary>What the page reports under the Pointer.</summary>
         public HoverTarget Hover { get; private set; }
@@ -35,26 +48,17 @@ namespace XRChromeWebview
         /// <summary>The page reports a text field gaining (true) or losing (false) focus. Survives Backend recreation.</summary>
         public event Action<bool> EditableFocusChanged;
 
-        /// <summary>The user pressed on the page (not the Toolbar); raised by the pointing inputs.</summary>
+        /// <summary>The user pressed on the page (not the Toolbar); raised by the <see cref="PageView"/>.</summary>
         public event Action PagePressed;
 
         public void NotifyPagePressed() => PagePressed?.Invoke();
-
-        readonly List<IPanelPointerSource> pointerSources = new List<IPanelPointerSource>();
-
-        /// <summary>The pointing devices that currently point at this Panel, in registration order; the Toolbar reads them.</summary>
-        public IReadOnlyList<IPanelPointerSource> PointerSources => pointerSources;
-
-        public void AddPointerSource(IPanelPointerSource source) { if (!pointerSources.Contains(source)) pointerSources.Add(source); }
-
-        public void RemovePointerSource(IPanelPointerSource source) => pointerSources.Remove(source);
 
         /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
         public bool PointerOver { get; set; }
         public PointerState PointerState { get; set; }
 
         /// <summary>The address of the link under the Pointer, or null.</summary>
-        public string HoverLink => PointerOver ? PointerFeedback.StatusLink(PointerState, Hover) : null;
+        public string HoverLink => PointerOver ? PointerFeedback.StatusLink(Hover) : null;
 
         /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
         public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
@@ -69,6 +73,12 @@ namespace XRChromeWebview
         async void OnEnable()
         {
             transform.localScale = new Vector3(height * viewportWidth / viewportHeight, height, 1f);
+            if (document != null)
+            {
+                // The document is Viewport pixels at 100 per unit; scale it to `height` meters, undoing this object's stretch.
+                float s = height * 100f / viewportHeight;
+                document.localScale = new Vector3(s / transform.localScale.x, s, s);
+            }
             if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
             if (GetComponent<PanelToolbar>() == null) PanelToolbar.Create(this);
             ShowMessage(null);
@@ -88,7 +98,7 @@ namespace XRChromeWebview
             session.EditableFocusChanged += focused => EditableFocusChanged?.Invoke(focused);
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
             session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
-            GetComponent<Renderer>().material.mainTexture = session.Texture;
+            session.FrameDecoded += _ => FrameDecoded?.Invoke();
             try
             {
                 await session.ConnectAsync();
@@ -114,7 +124,7 @@ namespace XRChromeWebview
                 if (panelMessage != null) panelMessage.Hide();
                 return;
             }
-            if (panelMessage == null) panelMessage = PanelMessage.Create(transform, GetComponent<Renderer>().sharedMaterial);
+            if (panelMessage == null) panelMessage = PanelMessage.Create(transform, shapeMaterial);
             panelMessage.Show(message);
         }
 
