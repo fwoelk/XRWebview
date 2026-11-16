@@ -53,12 +53,16 @@ namespace XRChromeWebview
             forward = root.Q<Button>("forward");
             reload = root.Q<Button>("reload");
             addressButton = root.Q<Button>("address");
-            back.clicked += () => Press(ToolbarItem.Back);
-            forward.clicked += () => Press(ToolbarItem.Forward);
-            reload.clicked += () => Press(ToolbarItem.Reload);
-            addressButton.clicked += () => Press(ToolbarItem.Address);
+            foreach (var (button, item) in new[] { (back, ToolbarItem.Back), (forward, ToolbarItem.Forward), (reload, ToolbarItem.Reload), (addressButton, ToolbarItem.Address) })
+                button.RegisterCallback<ClickEvent>(e => OnClick(e, item));
             AddressTyped += OnAddressTyped;
             ShowAddress();
+        }
+
+        // The Simulator's and the Editor's mouse also click the buttons (as mouse pointer events); only tracked pointers (ray and poke) count, as in the PageView.
+        void OnClick(ClickEvent e, ToolbarItem item)
+        {
+            if (PageView.IsTracked(e.pointerType)) Press(item);
         }
 
         public void Dispose()

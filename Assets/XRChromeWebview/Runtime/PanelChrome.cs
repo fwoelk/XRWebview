@@ -50,7 +50,7 @@ namespace XRChromeWebview
         {
             toolbar.Tick();
             if (backAction.WasPressedThisFrame()) toolbar.Press(ToolbarItem.Back);
-            statusBar.Update(panel.Backend, panel.HoverLink);
+            statusBar.Update(panel.Backend, panel.PointerOver ? PointerFeedback.StatusLink(panel.Hover) : null);
             if (panel.Message != shownMessage)
             {
                 shownMessage = panel.Message;

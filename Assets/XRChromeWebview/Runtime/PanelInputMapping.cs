@@ -6,6 +6,10 @@ namespace XRChromeWebview
     /// <summary>Pure mapping helpers between Panel input and Backend input.</summary>
     public static class PanelInputMapping
     {
+        /// <summary>Is a point, given in the Panel's local space, on the page view (the page's size, centered on the Panel)?</summary>
+        public static bool IsOverPage(Vector3 panelLocal, Vector2 pageSize) =>
+            Mathf.Abs(panelLocal.x) <= pageSize.x * 0.5f && Mathf.Abs(panelLocal.y) <= pageSize.y * 0.5f;
+
         /// <summary>Drops control characters (\r, \b, \t, ...): Enter, Backspace and Tab are sent as Key events instead.</summary>
         public static string FilterText(string text)
         {

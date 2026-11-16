@@ -14,8 +14,8 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 
 - `CdpClient`: `ClientWebSocket` wrapper (id/response matching, event dispatch). No UnityEngine dependency, so it can be tested in an edit-mode test assembly. Uses `com.unity.nuget.newtonsoft-json`, not `JsonUtility`.
 - `RemoteBrowserSession`: `Page.startScreencast` frames are decoded to a `Texture2D`. Every `Page.screencastFrame` must be answered with `Page.screencastFrameAck` (using the frame's `sessionId`), or Chrome stops sending frames.
-- Input mapper: panel UV (V flipped) × page pixel size becomes `Input.dispatchMouseEvent`. Text goes through `Input.insertText`, with `Input.dispatchKeyEvent` for Enter, Backspace and Tab.
-- `BrowserPanel`: quad with an unlit URP shader and a `MeshCollider` (needed for `RaycastHit.textureCoord`).
+- Input: XRI owns the pointing (docs/adr/0002). Page presses are touch events (`Input.dispatchTouchEvent`, docs/adr/0003), not mouse events; panel UV (V flipped) × page pixel size gives the page position. Text goes through `Input.insertText`, with `Input.dispatchKeyEvent` for Enter, Backspace and Tab.
+- `BrowserPanel`: a UI Toolkit document (UXML/USS) on a world-space panel with a Toolbar, the page view showing the screencast texture, and a Status Bar; XRI delivers the pointer events.
 - Editor-only Chrome launcher: must kill Chrome on `OnDisable`, play-mode exit and before domain reload. Orphaned Chrome processes are the main failure mode.
 - Keep the browser behind a small `IBrowserBackend` interface (for a mock backend and a possible later WebRTC backend). Do not build a plugin framework.
 

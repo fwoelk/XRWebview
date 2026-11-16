@@ -56,9 +56,6 @@ namespace XRChromeWebview
         public bool PointerOver { get; set; }
         public PointerState PointerState { get; set; }
 
-        /// <summary>The address of the link under the Pointer, or null.</summary>
-        public string HoverLink => PointerOver ? PointerFeedback.StatusLink(Hover) : null;
-
         /// <summary>The error shown over the page, or null.</summary>
         public string Message { get; private set; }
 

@@ -44,6 +44,16 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void MouseClick_OnAToolbarButton_IsIgnored()
+        {
+            using var toolbar = NewToolbar();
+            using var click = ClickEvent.GetPooled(); // pointerType is "mouse" or empty here, not "tracked"
+            click.target = root.Q<Button>("reload");
+            root.Q<Button>("reload").SendEvent(click);
+            CollectionAssert.IsEmpty(backend.Calls);
+        }
+
+        [Test]
         public void Buttons_DoNothingWhileNotConnected()
         {
             backend.IsConnected = false;

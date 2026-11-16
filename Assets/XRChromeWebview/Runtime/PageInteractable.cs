@@ -12,6 +12,7 @@ namespace XRChromeWebview
     /// Controller ray and poke. On the page only our per-link haptic tick should fire (decision 15 in #30), so while an interactor starts
     /// hovering or selecting this interactable, that interactor's rig <see cref="SimpleHapticFeedback"/> hover and select impulses are
     /// switched off for the duration of the interactor's own enter events (which run between this component's "-ing" and "-ed" callbacks).
+    /// The document also holds the Toolbar, whose hover haptic stays: the impulses are only switched off when the interactor points at the page view.
     /// </summary>
     public sealed class PageInteractable : XRSimpleInteractable
     {
@@ -42,10 +43,19 @@ namespace XRChromeWebview
             base.OnSelectEntered(args);
         }
 
+        bool PointsAtPage(IXRInteractor interactor)
+        {
+            var panel = GetComponentInParent<BrowserPanel>();
+            if (panel == null) return false;
+            Vector3 world = interactor.GetAttachTransform(this).position;
+            if (interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit)) world = hit.point;
+            return PanelInputMapping.IsOverPage(panel.transform.InverseTransformPoint(world), panel.PageSize);
+        }
+
         void Mute(IXRInteractor interactor)
         {
             Unmute();
-            if (!(interactor is Component component)) return;
+            if (!(interactor is Component component) || !PointsAtPage(interactor)) return;
             foreach (var feedback in component.transform.root.GetComponentsInChildren<SimpleHapticFeedback>(true))
             {
                 if (feedback.GetInteractorSource() != interactor) continue;

@@ -82,5 +82,15 @@ namespace XRChromeWebview.Tests
             Assert.AreEqual(new Vector2(0f, 1f), stick);
             Assert.AreEqual(new Vector2(0f, -400f), PanelInputMapping.ThumbstickScroll(stick, 0.2f, 800f, 0.5f));
         }
+
+        [Test]
+        public void IsOverPage_TrueOnThePage_FalseOnTheToolbarAbove()
+        {
+            var page = new Vector2(1.6f, 0.9f);
+            Assert.IsTrue(PanelInputMapping.IsOverPage(new Vector3(0.2f, -0.3f, 0f), page));
+            Assert.IsTrue(PanelInputMapping.IsOverPage(new Vector3(0.8f, 0.45f, 0f), page));
+            Assert.IsFalse(PanelInputMapping.IsOverPage(new Vector3(0f, 0.5f, 0f), page));
+            Assert.IsFalse(PanelInputMapping.IsOverPage(new Vector3(0.9f, 0f, 0f), page));
+        }
     }
 }
