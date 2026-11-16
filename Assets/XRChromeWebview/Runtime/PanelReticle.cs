@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace XRChromeWebview
 {
-    /// <summary>The Reticle: the shape on the Panel at the Pointer, showing what a press would do there (see <see cref="ReticleShape"/>). A child of the Panel, shared by all pointing inputs and the Toolbar; each draws it only under its own owner token.</summary>
+    /// <summary>The Reticle: the shape on the Panel at the Pointer, showing what a press would do there (see <see cref="ReticleShape"/>). A child of the Panel, drawn only under its owner token.</summary>
     public sealed class PanelReticle : MonoBehaviour
     {
         const float SizeMeters = 0.025f;
@@ -16,20 +16,20 @@ namespace XRChromeWebview
             public float Scale;
         }
 
-        Transform panel;
+        BrowserPanel panel;
         readonly Group[] groups = new Group[System.Enum.GetValues(typeof(ReticleShape)).Length];
 
         /// <summary>The Panel's Reticle, created on first use.</summary>
-        public static PanelReticle GetOrCreate(Transform panel, Material source)
+        public static PanelReticle GetOrCreate(BrowserPanel panel, Material source)
         {
-            var existing = panel.Find("PanelReticle");
+            var existing = panel.transform.Find("PanelReticle");
             return existing != null ? existing.GetComponent<PanelReticle>() : Create(panel, source);
         }
 
-        static PanelReticle Create(Transform panel, Material source)
+        static PanelReticle Create(BrowserPanel panel, Material source)
         {
             var go = new GameObject("PanelReticle");
-            go.transform.SetParent(panel, false);
+            go.transform.SetParent(panel.transform, false);
             var reticle = go.AddComponent<PanelReticle>();
             reticle.panel = panel;
             foreach (ReticleShape shape in System.Enum.GetValues(typeof(ReticleShape)))
@@ -128,16 +128,16 @@ namespace XRChromeWebview
 
         object owner;
 
-        /// <summary>Draws the Reticle at <paramref name="uv"/> (Panel texture coordinates; may lie outside the Panel, e.g. on the Toolbar) for <paramref name="owner"/>.</summary>
+        /// <summary>Draws the Reticle at <paramref name="uv"/> (Panel texture coordinates) for <paramref name="owner"/>.</summary>
         public void Show(object owner, Vector2 uv, ReticleShape shape)
         {
             this.owner = owner;
             var group = groups[(int)shape];
             for (int i = 0; i < groups.Length; i++) groups[i].Root.SetActive(groups[i] == group);
             float size = SizeMeters * group.Scale;
-            // The Panel is scaled to its aspect ratio; undo it so the Reticle stays round.
-            transform.localScale = new Vector3(size / panel.localScale.x, size / panel.localScale.y, 1f);
-            transform.localPosition = new Vector3(uv.x - 0.5f, uv.y - 0.5f, -0.02f);
+            transform.localScale = new Vector3(size, size, 1f);
+            var pageSize = panel.PageSize;
+            transform.localPosition = new Vector3((uv.x - 0.5f) * pageSize.x, (uv.y - 0.5f) * pageSize.y, -0.02f);
             group.Accent.color = shape == ReticleShape.Pressed ? PressedColor : IdleColor;
             gameObject.SetActive(true);
         }

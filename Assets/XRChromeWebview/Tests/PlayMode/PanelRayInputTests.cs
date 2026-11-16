@@ -12,6 +12,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit.Inputs;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
@@ -59,6 +60,9 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             yield return Step(Drag_ScrollsPage_WithMomentum_AndDoesNotClick());
             yield return Step(DraggingOffThePage_EndsTheTouchThere());
             yield return Step(Thumbstick_ScrollsPage());
+            yield return Step(Toolbar_ReloadButton_ReloadsPage());
+            yield return Step(Toolbar_AddressButton_OpensKeyboardForAddress());
+            yield return Step(Panel_HasNoTextMeshChildrenOrScaleFixes());
             if (failures.Count > 0) Assert.Fail(string.Join("\n", failures));
         }
 
@@ -170,7 +174,47 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             Check((int)last > 50, "the thumbstick scrolled the page down, scrollY " + last);
         }
 
+        IEnumerator Toolbar_ReloadButton_ReloadsPage()
+        {
+            yield return Eval("window.__marker = 1");
+            yield return AimAt(ElementCenterOnPage("reload"));
+            yield return Tap();
+            yield return Wait(1.5f);
+            yield return Eval("String(window.__marker)");
+            Check((string)last == "undefined", "the Reload button reloaded the page, __marker " + last);
+        }
+
+        IEnumerator Toolbar_AddressButton_OpensKeyboardForAddress()
+        {
+            string clicked = null;
+            System.Action<string> handler = a => clicked = a;
+            PanelToolbar.AddressClicked += handler;
+            yield return AimAt(ElementCenterOnPage("address"));
+            yield return Tap();
+            yield return Frames(5);
+            PanelToolbar.AddressClicked -= handler;
+            Check(clicked != null, "clicking the address raised AddressClicked");
+        }
+
+        IEnumerator Panel_HasNoTextMeshChildrenOrScaleFixes()
+        {
+            yield return null;
+            Check(panel.GetComponentsInChildren<TextMesh>(true).Length == 0, "no TextMesh below the Panel");
+            Check(panel.transform.localScale == Vector3.one, "the Panel is not stretched, scale " + panel.transform.localScale);
+            Check(Mathf.Approximately(pageView.transform.localScale.x, pageView.transform.localScale.y), "the document scale is uniform");
+        }
+
         // ---------- setup ----------
+
+        UnityEngine.UIElements.VisualElement Chrome => pageView.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement;
+
+        // Centre of a document element in page pixels (origin at the page view's top left; the Toolbar lies above it, so y is negative).
+        // In a world-space document, worldBound is in document units (100 pixels each) with y up, measured from the document centre.
+        Vector2 ElementCenterOnPage(string name)
+        {
+            Vector2 d = (Chrome.Q(name).worldBound.center - Chrome.Q(PageView.ElementName).worldBound.center) * 100f;
+            return new Vector2(640f + d.x, 360f - d.y);
+        }
 
         IEnumerator Step(IEnumerator body)
         {

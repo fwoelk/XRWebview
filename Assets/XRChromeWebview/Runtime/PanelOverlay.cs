@@ -1,50 +1,35 @@
-#if UNITY_EDITOR || DEBUG
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace XRChromeWebview
 {
     /// <summary>
-    /// Development-only Overlay: draws decode time, frame rate and click-to-frame latency on the top edge of the Panel and logs the same
-    /// line once per second (logcat on Android). Compiled out of release builds; <see cref="BrowserPanel"/> creates it under the same define.
+    /// Development-only Overlay in the Panel's UXML: shows decode time, frame rate and click-to-frame latency over the top edge of the page view
+    /// and logs the same line once per second (logcat on Android). <see cref="PanelChrome"/> removes the element from release builds.
     /// </summary>
-    public sealed class PanelOverlay : MonoBehaviour
+    public sealed class PanelOverlay
     {
         const double LogIntervalSeconds = 1.0;
 
-        readonly OverlayStats stats = new OverlayStats();
-        TextMesh text;
+        readonly OverlayStats stats;
+        readonly Label label;
         double nextLogAt;
 
-        public static PanelOverlay Attach(BrowserPanel panel, CdpBackend backend)
+        public PanelOverlay(VisualElement root, OverlayStats stats)
         {
-            var go = new GameObject("PanelOverlay");
-            go.transform.SetParent(panel.transform, false);
-            var overlay = go.AddComponent<PanelOverlay>();
-            overlay.Init(panel.transform, backend);
-            return overlay;
+            this.stats = stats;
+            label = root.Q<Label>("overlay");
         }
 
-        void Init(Transform panel, CdpBackend backend)
+        public void Update(double nowSeconds)
         {
-            // Panel is scaled (aspect, 1, 1); undo it so the text is not stretched.
-            transform.localScale = new Vector3(1f / panel.localScale.x, 1f / panel.localScale.y, 1f);
-            transform.localPosition = new Vector3(0f, 0.5f, -0.01f);
-            text = PanelText.Add(gameObject, TextAnchor.UpperCenter, new Color(0.4f, 1f, 0.4f), 0.006f);
-            backend.FrameDecoded += t => stats.AddFrame(t.DecodedAtSeconds, t.DecodeMs);
-            backend.PointerToFrameLatency += stats.AddLatency;
-        }
-
-        void Update()
-        {
-            double now = CdpBackend.Now;
-            string line = stats.Format(now);
-            text.text = line;
-            if (now >= nextLogAt)
+            string line = stats.Format(nowSeconds);
+            label.text = line;
+            if (nowSeconds >= nextLogAt)
             {
-                nextLogAt = now + LogIntervalSeconds;
+                nextLogAt = nowSeconds + LogIntervalSeconds;
                 Debug.Log("XRChromeWebview overlay: " + line);
             }
         }
     }
 }
-#endif

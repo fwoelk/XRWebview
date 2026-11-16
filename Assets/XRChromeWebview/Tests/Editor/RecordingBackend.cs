@@ -11,9 +11,9 @@ namespace XRChromeWebview.Tests
         public readonly List<string> Calls = new List<string>();
 
         public Texture2D Texture => null;
-        public bool IsConnected => true;
-        public ConnectionState State => ConnectionState.Connected;
-        public bool IsLoading => false;
+        public bool IsConnected { get; set; } = true;
+        public ConnectionState State { get; set; } = ConnectionState.Connected;
+        public bool IsLoading { get; set; }
         public event Action<ConnectionState> StateChanged;
         public event Action LoadingStarted;
         public event Action Loaded;
@@ -24,9 +24,11 @@ namespace XRChromeWebview.Tests
         public event Action<bool> EditableFocusChanged;
 
         public void Navigate(string url) { }
-        public void Reload() { }
-        public void Back() { }
-        public void Forward() { }
+        public void Reload() => Calls.Add("reload");
+        public void Back() => Calls.Add("back");
+        public void Forward() => Calls.Add("forward");
+        public void RaiseUrl(string url) => UrlChanged?.Invoke(url);
+        public void RaiseLoaded() => Loaded?.Invoke();
         public void PointerMove(Vector2 uv) => Calls.Add($"move {uv.x:0.##},{uv.y:0.##}");
         public void TouchDown(Vector2 uv, double timestamp) => Calls.Add($"down {uv.x:0.##},{uv.y:0.##} @{timestamp:0.###}");
         public void TouchMove(Vector2 uv, double timestamp) => Calls.Add($"touchmove {uv.x:0.##},{uv.y:0.##} @{timestamp:0.###}");

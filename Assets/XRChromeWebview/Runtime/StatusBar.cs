@@ -1,4 +1,4 @@
-using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace XRChromeWebview
 {
@@ -18,38 +18,20 @@ namespace XRChromeWebview
         }
     }
 
-    /// <summary>Strip below the Panel showing the connection state, page loading and a hovered link. A child of the Panel, created by <see cref="BrowserPanel"/>.</summary>
-    public sealed class StatusBar : MonoBehaviour
+    /// <summary>The Status Bar in the Panel's UXML, below the page view: connection state, page loading and a hovered link.</summary>
+    public sealed class StatusBar
     {
-        IBrowserBackend backend;
-        BrowserPanel owner;
-        TextMesh text;
+        readonly Label label;
 
-        public static StatusBar Attach(BrowserPanel panel, IBrowserBackend backend)
-        {
-            var go = new GameObject("StatusBar");
-            go.transform.SetParent(panel.transform, false);
-            var bar = go.AddComponent<StatusBar>();
-            bar.Init(panel, backend);
-            return bar;
-        }
+        public StatusBar(VisualElement root) => label = root.Q<Label>("status");
 
-        void Init(BrowserPanel browserPanel, IBrowserBackend source)
+        /// <summary>Shows the state of <paramref name="backend"/> (nothing while there is none) or the hovered <paramref name="link"/>.</summary>
+        public void Update(IBrowserBackend backend, string link)
         {
-            owner = browserPanel;
-            var panel = browserPanel.transform;
-            backend = source;
-            // Panel is scaled (aspect, 1, 1); undo it so the text is not stretched.
-            transform.localScale = new Vector3(1f / panel.localScale.x, 1f / panel.localScale.y, 1f);
-            transform.localPosition = new Vector3(0f, -0.5f, -0.01f);
-            text = PanelText.Add(gameObject, TextAnchor.UpperCenter, Color.white, 0.006f);
-        }
-
-        void Update()
-        {
-            text.text = StatusBarText.Format(backend.State, backend.IsLoading, owner.HoverLink);
-            text.color = backend.State == ConnectionState.Lost ? new Color(1f, 0.6f, 0.3f)
-                : backend.IsLoading ? new Color(0.5f, 0.9f, 1f) : Color.white;
+            if (backend == null) { label.text = ""; return; }
+            label.text = StatusBarText.Format(backend.State, backend.IsLoading, link);
+            label.EnableInClassList("status-lost", backend.State == ConnectionState.Lost);
+            label.EnableInClassList("status-loading", backend.State != ConnectionState.Lost && backend.IsLoading);
         }
     }
 }
