@@ -6,8 +6,8 @@ namespace XRChromeWebview
 {
     /// <summary>
     /// World-space Panel: owns a Backend and keeps the Viewport aspect ratio. The Frames are shown, and pointer input is taken, by the
-    /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>). This object stays scaled to (aspect, 1, 1)
-    /// for the Toolbar, Status Bar, Overlay, message and Reticle children (positions in Panel units), until #33 moves them into the document.
+    /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>, <see cref="PanelChrome"/>). This object is not scaled:
+    /// the page is <see cref="PageSize"/> meters, centered on it, and the document is scaled to match.
     /// </summary>
     public sealed class BrowserPanel : MonoBehaviour
     {
@@ -26,17 +26,16 @@ namespace XRChromeWebview
         [SerializeField] int viewportHeight = 720;
         [Tooltip("World height of the Panel in meters; the width follows the Viewport aspect ratio.")]
         [SerializeField] float height = 1f;
-        [Tooltip("The child with the UIDocument. Its scale is set so the page is `height` meters tall (the document is Viewport pixels at 100 pixels per unit).")]
+        [Tooltip("The child with the UIDocument. Its scale is set so the page is `height` meters tall (the page view is Viewport pixels at 100 pixels per unit).")]
         [SerializeField] Transform document;
-        [Tooltip("Unlit material the Toolbar, Reticle and message backdrop copy.")]
+        [Tooltip("Unlit material the Reticle copies.")]
         [SerializeField] Material shapeMaterial;
 
         CdpBackend backend;
-        PanelMessage panelMessage;
 
         public IBrowserBackend Backend => backend;
 
-        /// <summary>Material for the shapes drawn on the Panel (Toolbar buttons, Reticle, message backdrop).</summary>
+        /// <summary>Material for the shapes drawn on the Panel (Reticle).</summary>
         public Material ShapeMaterial => shapeMaterial;
 
         /// <summary>Raised after each Frame is decoded into the Backend's texture.</summary>
@@ -60,6 +59,15 @@ namespace XRChromeWebview
         /// <summary>The address of the link under the Pointer, or null.</summary>
         public string HoverLink => PointerOver ? PointerFeedback.StatusLink(Hover) : null;
 
+        /// <summary>The error shown over the page, or null.</summary>
+        public string Message { get; private set; }
+
+        /// <summary>The page's size in meters (the Viewport aspect ratio at <c>height</c> meters tall), centered on this object.</summary>
+        public Vector2 PageSize => new Vector2(height * viewportWidth / viewportHeight, height);
+
+        /// <summary>World position of a point on the page given in Panel texture coordinates (may lie outside 0..1).</summary>
+        public Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, 0f);
+
         /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
         public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
 
@@ -72,15 +80,8 @@ namespace XRChromeWebview
 
         async void OnEnable()
         {
-            transform.localScale = new Vector3(height * viewportWidth / viewportHeight, height, 1f);
-            if (document != null)
-            {
-                // The document is Viewport pixels at 100 per unit; scale it to `height` meters, undoing this object's stretch.
-                float s = height * 100f / viewportHeight;
-                document.localScale = new Vector3(s / transform.localScale.x, s, s);
-            }
+            if (document != null) document.localScale = Vector3.one * (height * 100f / viewportHeight); // Viewport pixels at 100 per unit
             if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
-            if (GetComponent<PanelToolbar>() == null) PanelToolbar.Create(this);
             ShowMessage(null);
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
             if (string.IsNullOrEmpty(resolved))
@@ -90,10 +91,6 @@ namespace XRChromeWebview
             }
             var session = new CdpBackend(resolved, new BackendOptions { ViewportWidth = viewportWidth, ViewportHeight = viewportHeight });
             backend = session;
-#if UNITY_EDITOR || DEBUG
-            overlay = PanelOverlay.Attach(this, session);
-#endif
-            statusBar = StatusBar.Attach(this, session);
             session.HoverTargetChanged += h => Hover = h;
             session.EditableFocusChanged += focused => EditableFocusChanged?.Invoke(focused);
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
@@ -119,31 +116,13 @@ namespace XRChromeWebview
 
         void ShowMessage(string message)
         {
-            if (message == null)
-            {
-                if (panelMessage != null) panelMessage.Hide();
-                return;
-            }
-            if (panelMessage == null) panelMessage = PanelMessage.Create(transform, shapeMaterial);
-            panelMessage.Show(message);
+            Message = message;
         }
 
         void Update() => backend?.Pump();
 
-#if UNITY_EDITOR || DEBUG
-        PanelOverlay overlay;
-#endif
-
-        StatusBar statusBar;
-
         void OnDisable()
         {
-            if (statusBar != null) Destroy(statusBar.gameObject);
-            statusBar = null;
-#if UNITY_EDITOR || DEBUG
-            if (overlay != null) Destroy(overlay.gameObject);
-            overlay = null;
-#endif
             backend?.Dispose();
             backend = null;
             Hover = HoverTarget.None;

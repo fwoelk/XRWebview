@@ -141,10 +141,10 @@ namespace XRChromeWebview
                 if (reticle != null) reticle.Hide(this);
                 return;
             }
-            if (reticle == null) reticle = PanelReticle.GetOrCreate(panel.transform, panel.ShapeMaterial);
+            if (reticle == null) reticle = PanelReticle.GetOrCreate(panel, panel.ShapeMaterial);
             reticle.Show(this, uv, PointerFeedback.Reticle(state, panel.Hover));
             if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None)
-                FeedbackOutput.Instance.Play(cues, panel.transform.TransformPoint(new Vector3(uv.x - 0.5f, uv.y - 0.5f, 0f)));
+                FeedbackOutput.Instance.Play(cues, panel.PageToWorld(uv));
         }
     }
 }
