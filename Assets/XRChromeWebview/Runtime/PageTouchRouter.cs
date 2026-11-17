@@ -33,7 +33,7 @@ namespace XRChromeWebview
         /// <param name="clock">Seconds since the Unix epoch at the Unity frame, for the touch timestamps.</param>
         /// <param name="scrollDeadzone">Thumbstick radial deadzone.</param>
         /// <param name="scrollPixelsPerSecond">Page pixels per second at full thumbstick deflection.</param>
-        public PageTouchRouter(Func<IBrowserBackend> backend, Func<double> clock, float scrollDeadzone = 0.2f, float scrollPixelsPerSecond = 1200f)
+        public PageTouchRouter(Func<IBrowserBackend> backend, Func<double> clock, float scrollDeadzone, float scrollPixelsPerSecond)
         {
             this.backend = backend;
             this.clock = clock;

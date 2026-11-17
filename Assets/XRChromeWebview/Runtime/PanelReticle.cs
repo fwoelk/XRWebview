@@ -136,8 +136,7 @@ namespace XRChromeWebview
             for (int i = 0; i < groups.Length; i++) groups[i].Root.SetActive(groups[i] == group);
             float size = SizeMeters * group.Scale;
             transform.localScale = new Vector3(size, size, 1f);
-            var pageSize = panel.PageSize;
-            transform.localPosition = new Vector3((uv.x - 0.5f) * pageSize.x, (uv.y - 0.5f) * pageSize.y, -0.02f);
+            transform.localPosition = panel.PageToLocal(uv, -0.02f);
             group.Accent.color = shape == ReticleShape.Pressed ? PressedColor : IdleColor;
             gameObject.SetActive(true);
         }

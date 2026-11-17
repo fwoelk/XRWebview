@@ -27,9 +27,6 @@ namespace XRChromeWebview
         PanelReticle reticle;
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
 
-        /// <summary>Only tracked pointers (ray and poke) drive the page. The Simulator's and the Editor's mouse also reach the page view as <c>mouse</c> pointer events and are ignored.</summary>
-        public static bool IsTracked(string pointerType) => pointerType == UnityEngine.UIElements.PointerType.tracked;
-
         /// <summary>Seconds since the Unix epoch at the current Unity frame, for Chrome's touch timestamps.</summary>
         double FrameTimestamp => epochOffset + Time.unscaledTimeAsDouble;
 
@@ -75,7 +72,7 @@ namespace XRChromeWebview
 
         void OnDown(PointerDownEvent e)
         {
-            if (!IsTracked(e.pointerType)) return;
+            if (!PanelInputMapping.IsTracked(e.pointerType)) return;
             if (!router.Down(e.pointerId, Uv(e.localPosition))) return;
             pageView.CapturePointer(e.pointerId); // the release arrives here even though XRI sends it from outside the page
             panel.NotifyPagePressed();
@@ -84,19 +81,19 @@ namespace XRChromeWebview
 
         void OnMove(PointerMoveEvent e)
         {
-            if (IsTracked(e.pointerType)) router.Move(e.pointerId, Uv(e.localPosition));
+            if (PanelInputMapping.IsTracked(e.pointerType)) router.Move(e.pointerId, Uv(e.localPosition));
         }
 
         void OnUp(PointerUpEvent e)
         {
-            if (!IsTracked(e.pointerType) || !router.Up(e.pointerId, Uv(e.localPosition))) return;
+            if (!PanelInputMapping.IsTracked(e.pointerType) || !router.Up(e.pointerId, Uv(e.localPosition))) return;
             if (pageView.HasPointerCapture(e.pointerId)) pageView.ReleasePointer(e.pointerId);
             e.StopPropagation();
         }
 
         void OnCancel(PointerCancelEvent e)
         {
-            if (IsTracked(e.pointerType)) router.Cancel(e.pointerId);
+            if (PanelInputMapping.IsTracked(e.pointerType)) router.Cancel(e.pointerId);
         }
 
         // Capture lost without a release (element removed or disabled): end the Touch instead of leaving Chrome with a stuck press.
@@ -104,7 +101,7 @@ namespace XRChromeWebview
 
         void OnLeave(PointerLeaveEvent e)
         {
-            if (IsTracked(e.pointerType)) router.Leave(e.pointerId);
+            if (PanelInputMapping.IsTracked(e.pointerType)) router.Leave(e.pointerId);
         }
 
         // Stopped here so the surrounding ScrollView (there only to make the rig enable the thumbstick scroll) does not handle it too.

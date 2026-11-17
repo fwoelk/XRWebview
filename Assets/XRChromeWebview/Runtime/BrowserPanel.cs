@@ -62,8 +62,11 @@ namespace XRChromeWebview
         /// <summary>The page's size in meters (the Viewport aspect ratio at <c>height</c> meters tall), centered on this object.</summary>
         public Vector2 PageSize => new Vector2(height * viewportWidth / viewportHeight, height);
 
+        /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
+        public Vector3 PageToLocal(Vector2 uv, float z = 0f) => new Vector3((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, z);
+
         /// <summary>World position of a point on the page given in Panel texture coordinates (may lie outside 0..1).</summary>
-        public Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, 0f);
+        public Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint(PageToLocal(uv));
 
         /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
         public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);

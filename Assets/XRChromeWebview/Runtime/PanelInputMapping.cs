@@ -10,6 +10,9 @@ namespace XRChromeWebview
         public static bool IsOverPage(Vector3 panelLocal, Vector2 pageSize) =>
             Mathf.Abs(panelLocal.x) <= pageSize.x * 0.5f && Mathf.Abs(panelLocal.y) <= pageSize.y * 0.5f;
 
+        /// <summary>Only tracked pointers (ray and poke) drive the Panel. The Simulator's and the Editor's mouse also reach it as <c>mouse</c> pointer events and are ignored.</summary>
+        public static bool IsTracked(string pointerType) => pointerType == UnityEngine.UIElements.PointerType.tracked;
+
         /// <summary>Drops control characters (\r, \b, \t, ...): Enter, Backspace and Tab are sent as Key events instead.</summary>
         public static string FilterText(string text)
         {

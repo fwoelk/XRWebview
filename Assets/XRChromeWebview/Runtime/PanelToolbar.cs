@@ -62,7 +62,7 @@ namespace XRChromeWebview
         // The Simulator's and the Editor's mouse also click the buttons (as mouse pointer events); only tracked pointers (ray and poke) count, as in the PageView.
         void OnClick(ClickEvent e, ToolbarItem item)
         {
-            if (PageView.IsTracked(e.pointerType)) Press(item);
+            if (PanelInputMapping.IsTracked(e.pointerType)) Press(item);
         }
 
         public void Dispose()

@@ -124,24 +124,23 @@ namespace XRChromeWebview.Tests
         [Test]
         public void StatusBar_ShowsConnectionLoadingAndLink_WithColorClass()
         {
-            var bar = new StatusBar(root);
             var label = root.Q<Label>("status");
 
-            bar.Update(backend, null);
+            StatusBarText.Apply(label, backend, null);
             Assert.AreEqual("Connected", label.text);
 
             backend.IsLoading = true;
-            bar.Update(backend, null);
+            StatusBarText.Apply(label, backend, null);
             Assert.AreEqual("Connected · Loading…", label.text);
             Assert.IsTrue(label.ClassListContains("status-loading"));
 
             backend.IsLoading = false;
-            bar.Update(backend, "https://example.com/x");
+            StatusBarText.Apply(label, backend, "https://example.com/x");
             Assert.AreEqual("https://example.com/x", label.text);
             Assert.IsFalse(label.ClassListContains("status-loading"));
 
             backend.State = ConnectionState.Lost;
-            bar.Update(backend, null);
+            StatusBarText.Apply(label, backend, null);
             Assert.AreEqual("Connection lost, retrying…", label.text);
             Assert.IsTrue(label.ClassListContains("status-lost"));
         }
@@ -149,41 +148,8 @@ namespace XRChromeWebview.Tests
         [Test]
         public void StatusBar_IsEmptyWithoutBackend()
         {
-            new StatusBar(root).Update(null, null);
+            StatusBarText.Apply(root.Q<Label>("status"), null, null);
             Assert.AreEqual("", root.Q<Label>("status").text);
-        }
-
-        // ---------- panel message ----------
-
-        [Test]
-        public void Message_IsHiddenUntilShown_ThenShowsTheText_AndHidesAgain()
-        {
-            var message = new PanelMessage(root);
-            var element = root.Q("message");
-            element.style.display = StyleKeyword.Null;
-            message.Hide();
-            Assert.AreEqual(DisplayStyle.None, element.style.display.value);
-
-            message.Show("Cannot reach the Remote Browser");
-            Assert.AreEqual(DisplayStyle.Flex, element.style.display.value);
-            Assert.AreEqual("Cannot reach the Remote Browser", root.Q<Label>("message-text").text);
-
-            message.Hide();
-            Assert.AreEqual(DisplayStyle.None, element.style.display.value);
-        }
-
-        // ---------- Overlay ----------
-
-        [Test]
-        public void Overlay_ShowsTheStatisticsLine()
-        {
-            var stats = new OverlayStats();
-            stats.AddFrame(9.5, 4.0);
-            stats.AddLatency(120);
-            var overlay = new PanelOverlay(root, stats);
-            overlay.Update(10.0);
-            Assert.AreEqual(stats.Format(10.0), root.Q<Label>("overlay").text);
-            StringAssert.Contains("click-to-frame 120 ms", root.Q<Label>("overlay").text);
         }
     }
 }

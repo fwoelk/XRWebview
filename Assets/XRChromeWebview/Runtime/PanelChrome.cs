@@ -15,22 +15,25 @@ namespace XRChromeWebview
 
         readonly InputAction backAction = new InputAction("Panel Back", InputActionType.Button, "<XRController>{RightHand}/{SecondaryButton}");
         readonly OverlayStats stats = new OverlayStats();
+        const double OverlayLogIntervalSeconds = 1.0;
+
         PanelToolbar toolbar;
-        StatusBar statusBar;
-        PanelMessage message;
-        PanelOverlay overlay;
+        Label statusLabel, messageText, overlayLabel;
+        VisualElement messageElement;
         string shownMessage;
+        double nextOverlayLogAt;
         CdpBackend statsSource;
 
         void OnEnable()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
             toolbar = new PanelToolbar(root, () => panel.Backend, () => Time.time);
-            statusBar = new StatusBar(root);
-            message = new PanelMessage(root);
+            statusLabel = root.Q<Label>("status");
+            messageElement = root.Q("message");
+            messageText = root.Q<Label>("message-text");
             shownMessage = null;
 #if UNITY_EDITOR || DEBUG
-            overlay = new PanelOverlay(root, stats);
+            overlayLabel = root.Q<Label>("overlay");
 #else
             root.Q("overlay").RemoveFromHierarchy();
 #endif
@@ -43,24 +46,34 @@ namespace XRChromeWebview
             toolbar?.Dispose();
             toolbar = null;
             SetStatsSource(null);
-            overlay = null;
+            overlayLabel = null;
         }
 
         void Update()
         {
             toolbar.Tick();
             if (backAction.WasPressedThisFrame()) toolbar.Press(ToolbarItem.Back);
-            statusBar.Update(panel.Backend, panel.PointerOver ? PointerFeedback.StatusLink(panel.Hover) : null);
+            StatusBarText.Apply(statusLabel, panel.Backend, panel.PointerOver ? PointerFeedback.StatusLink(panel.Hover) : null);
             if (panel.Message != shownMessage)
             {
                 shownMessage = panel.Message;
-                if (shownMessage == null) message.Hide(); else message.Show(shownMessage);
+                if (shownMessage != null) messageText.text = shownMessage;
+                messageElement.style.display = shownMessage != null ? DisplayStyle.Flex : DisplayStyle.None;
             }
-            if (overlay != null)
+            if (overlayLabel != null)
             {
                 SetStatsSource(panel.Backend as CdpBackend);
-                overlay.Update(CdpBackend.Now);
+                UpdateOverlay(CdpBackend.Now);
             }
+        }
+
+        void UpdateOverlay(double nowSeconds)
+        {
+            string line = stats.Format(nowSeconds);
+            overlayLabel.text = line;
+            if (nowSeconds < nextOverlayLogAt) return;
+            nextOverlayLogAt = nowSeconds + OverlayLogIntervalSeconds;
+            Debug.Log("XRChromeWebview overlay: " + line);
         }
 
         void SetStatsSource(CdpBackend source)

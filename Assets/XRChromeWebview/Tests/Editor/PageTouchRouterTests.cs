@@ -18,7 +18,7 @@ namespace XRChromeWebview.Tests
         {
             backend = new RecordingBackend();
             now = 100.0;
-            router = new PageTouchRouter(() => backend, () => now);
+            router = new PageTouchRouter(() => backend, () => now, 0.2f, 1200f);
         }
 
         [Test]
