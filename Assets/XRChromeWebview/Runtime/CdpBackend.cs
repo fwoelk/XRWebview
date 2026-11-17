@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,25 @@ namespace XRChromeWebview
         public int ViewportWidth = 1280;
         public int ViewportHeight = 720;
         public int JpegQuality = 70;
+        /// <summary>Pause between attempts to re-establish a lost connection.</summary>
+        public int ReconnectIntervalMs = 3000;
+    }
+
+    public enum ConnectionState { Connecting, Connected, Lost }
+
+    /// <summary>Timing of one decoded Frame. Seconds are on the <see cref="Stopwatch"/> clock.</summary>
+    public readonly struct FrameTiming
+    {
+        public readonly double ReceivedAtSeconds;
+        public readonly double DecodedAtSeconds;
+        public readonly double DecodeMs;
+
+        public FrameTiming(double receivedAtSeconds, double decodedAtSeconds, double decodeMs)
+        {
+            ReceivedAtSeconds = receivedAtSeconds;
+            DecodedAtSeconds = decodedAtSeconds;
+            DecodeMs = decodeMs;
+        }
     }
 
     public sealed class CdpBackend : IBrowserBackend
@@ -24,6 +44,19 @@ namespace XRChromeWebview
         public event Action<string> TitleChanged;
         public event Action<string> UrlChanged;
         public event Action<string> Error;
+        public event Action<HoverTarget> HoverTargetChanged;
+        public event Action<bool> EditableFocusChanged;
+
+        public event Action<ConnectionState> StateChanged;
+
+        /// <summary>Raised from <see cref="Pump"/> after each Frame decode (only the newest pending Frame is decoded).</summary>
+        public event Action<FrameTiming> FrameDecoded;
+
+        /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a Touch start and the next received Frame.</summary>
+        public event Action<double> PointerToFrameLatency;
+
+        /// <summary>The clock of all Backend timings (<see cref="FrameTiming"/>, latency): <see cref="Stopwatch"/> seconds.</summary>
+        public static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         readonly string endpoint;
         CdpClient page;
@@ -38,20 +71,46 @@ namespace XRChromeWebview
 
         readonly BackendOptions options;
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
-        byte[] newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
+        sealed class PendingFrame { public byte[] Data; public double ReceivedAt; }
+        PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
 
         public bool IsConnected => connected;
         volatile bool connected;
 
+        public ConnectionState State { get; private set; } = ConnectionState.Connecting;
+
+        public bool IsLoading { get; private set; }
+
+        void SetState(ConnectionState state)
+        {
+            mainThread.Enqueue(() =>
+            {
+                if (state != ConnectionState.Connected) IsLoading = false;
+                if (State == state) return;
+                State = state;
+                if (state == ConnectionState.Lost) HoverTargetChanged?.Invoke(HoverTarget.None); // the Pointer's old Hover target is stale
+                StateChanged?.Invoke(state);
+            });
+        }
+
         /// <summary>Main-thread tick: decodes only the newest pending Frame into <see cref="Texture"/>.</summary>
         public void Pump()
         {
             while (mainThread.TryDequeue(out var action)) action();
             var newest = Interlocked.Exchange(ref newestFrame, null);
-            if (newest != null) Texture.LoadImage(newest);
+            if (newest != null)
+            {
+                double start = Now;
+                Texture.LoadImage(newest.Data);
+                double end = Now;
+                FrameDecoded?.Invoke(new FrameTiming(newest.ReceivedAt, end, (end - start) * 1000.0));
+            }
         }
+
+        // Time of the latest Touch start that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
+        double touchDownAt = double.NaN;
 
         void OnEvent(string method, JObject p)
         {
@@ -59,21 +118,68 @@ namespace XRChromeWebview
             {
                 case "Page.screencastFrame":
                     var data = Convert.FromBase64String((string)p["data"]);
-                    Interlocked.Exchange(ref newestFrame, data);
+                    double receivedAt = Now;
+                    Interlocked.Exchange(ref newestFrame, new PendingFrame { Data = data, ReceivedAt = receivedAt });
+                    double downAt = Interlocked.Exchange(ref touchDownAt, double.NaN);
+                    if (!double.IsNaN(downAt))
+                    {
+                        double ms = (receivedAt - downAt) * 1000.0;
+                        mainThread.Enqueue(() => PointerToFrameLatency?.Invoke(ms));
+                    }
                     _ = AckAsync(page, (int)p["sessionId"]);
                     break;
+                case "Runtime.bindingCalled":
+                    if ((string)p["name"] == HoverHighlight.BindingName) OnPageReport((string)p["payload"]);
+                    break;
                 case "Page.frameStartedLoading":
-                    mainThread.Enqueue(() => LoadingStarted?.Invoke());
+                    // Sub-frames (ads, iframes) start loading too, but only the main frame's load event is reported.
+                    var loadingFrame = (string)p["frameId"];
+                    if (mainFrameId != null && loadingFrame != mainFrameId) break;
+                    mainThread.Enqueue(() => { IsLoading = true; LoadingStarted?.Invoke(); });
+                    break;
+                case "Page.frameStoppedLoading":
+                    // History and same-document navigations may send no load event; the main frame stopping is the end of loading too.
+                    if (mainFrameId != null && (string)p["frameId"] != mainFrameId) break;
+                    mainThread.Enqueue(() => IsLoading = false);
                     break;
                 case "Page.loadEventFired":
-                    mainThread.Enqueue(() => Loaded?.Invoke());
+                    mainThread.Enqueue(() => { IsLoading = false; Loaded?.Invoke(); });
                     break;
                 case "Page.frameNavigated":
-                    if (p["frame"]["parentId"] == null) OnUrl((string)p["frame"]["url"]);
+                    if (p["frame"]["parentId"] == null)
+                    {
+                        mainFrameId = (string)p["frame"]["id"] ?? mainFrameId;
+                        OnUrl((string)p["frame"]["url"]);
+                    }
                     break;
                 case "Target.targetInfoChanged":
                     OnTitle((string)p["targetInfo"]["title"]);
                     OnUrl((string)p["targetInfo"]["url"]);
+                    break;
+            }
+        }
+
+        void OnPageReport(string payload)
+        {
+            JObject report;
+            try { report = JObject.Parse(payload ?? ""); }
+            catch (Exception) { return; } // the page script is ours, but any page can call the binding
+            switch ((string)report["type"])
+            {
+                case "hover":
+                    HoverKind kind;
+                    switch ((string)report["kind"])
+                    {
+                        case "clickable": kind = HoverKind.Clickable; break;
+                        case "textField": kind = HoverKind.TextField; break;
+                        default: kind = HoverKind.None; break;
+                    }
+                    var target = new HoverTarget(kind, HoverTarget.SanitizeLink((string)report["link"]));
+                    mainThread.Enqueue(() => HoverTargetChanged?.Invoke(target));
+                    break;
+                case "focus":
+                    bool editable = (bool?)report["editable"] ?? false;
+                    mainThread.Enqueue(() => EditableFocusChanged?.Invoke(editable));
                     break;
             }
         }
@@ -97,9 +203,38 @@ namespace XRChromeWebview
 
         void OnClosed(Exception e)
         {
+            bool wasConnected = connected;
             connected = false;
+            if (!wasConnected || disposed) return; // a failed reconnect attempt, or a connect that never completed
+            SetState(ConnectionState.Lost);
             mainThread.Enqueue(() => Error?.Invoke("Connection to Remote Browser lost: " + e.Message));
+            _ = ReconnectAsync();
         }
+
+        // Retries every ReconnectIntervalMs until connected or disposed.
+        async Task ReconnectAsync()
+        {
+            while (!disposed)
+            {
+                await Task.Delay(options.ReconnectIntervalMs).ConfigureAwait(false);
+                if (disposed) return;
+                try
+                {
+                    page?.Dispose();
+                    await ConnectAsync().ConfigureAwait(false);
+                    // A restarted Chrome shows a blank page; bring back what the user was looking at.
+                    if (connected && connectedTargetUrl == "about:blank" && !string.IsNullOrEmpty(lastUrl) && lastUrl != "about:blank")
+                        Navigate(lastUrl);
+                    if (connected) return;
+                }
+                catch (Exception) { /* Remote Browser still unreachable; try again */ }
+            }
+        }
+
+        // Written on the connecting thread, read on the receive thread.
+        volatile string connectedTargetUrl;
+        // Frame id of the page's main frame; null while unknown (then every frame's loading start counts).
+        volatile string mainFrameId;
 
         void RequireConnected()
         {
@@ -148,12 +283,20 @@ namespace XRChromeWebview
                         target = (await ListTargets(http).ConfigureAwait(false)).First(t => (string)t["id"] == id);
                     }
                 }
+                connectedTargetUrl = (string)target["url"];
                 page = new CdpClient();
                 page.EventReceived += OnEvent;
                 page.Closed += OnClosed;
                 page.EventHandlerFailed += e => mainThread.Enqueue(() => Error?.Invoke("Handling a Remote Browser event failed: " + e.Message));
                 await page.ConnectAsync(new Uri((string)target["webSocketDebuggerUrl"])).ConfigureAwait(false);
                 await page.SendAsync("Page.enable").ConfigureAwait(false);
+                await page.SendAsync("Runtime.enable").ConfigureAwait(false); // bindingCalled needs the Runtime domain
+                await page.SendAsync("Runtime.addBinding", new JObject { ["name"] = HoverHighlight.BindingName }).ConfigureAwait(false);
+                await page.SendAsync("Page.addScriptToEvaluateOnNewDocument", new JObject { ["source"] = HoverHighlight.Script }).ConfigureAwait(false);
+                // On a reconnect the script is already in the page: the call re-reports what is under the Pointer.
+                await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = HoverHighlight.Script + HoverHighlight.RehoverCall }).ConfigureAwait(false);
+                var frameTree = await page.SendAsync("Page.getFrameTree").ConfigureAwait(false);
+                mainFrameId = (string)frameTree["frameTree"]?["frame"]?["id"];
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
                 await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
                 {
@@ -172,6 +315,7 @@ namespace XRChromeWebview
                 }).ConfigureAwait(false);
                 if (disposed) { page.Dispose(); return; } // disposed while connecting
                 connected = true;
+                SetState(ConnectionState.Connected);
             }
         }
 
@@ -226,52 +370,35 @@ namespace XRChromeWebview
             ["y"] = (1 - uv.y) * options.ViewportHeight,
         };
 
-        // CDP buttons bitmask (left=1, right=2, middle=4) of the buttons currently held; main thread only.
-        int buttonsDown;
-
-        static int ButtonBit(PointerButton b) => b == PointerButton.Left ? 1 : b == PointerButton.Right ? 2 : 4;
-
         public void PointerMove(Vector2 uv)
         {
             RequireConnected();
             var e = MouseEvent("mouseMoved", uv);
-            e["buttons"] = buttonsDown;
-            e["button"] = buttonsDown == 0 ? "none" : (buttonsDown & 1) != 0 ? "left" : (buttonsDown & 4) != 0 ? "middle" : "right";
+            e["buttons"] = 0;
+            e["button"] = "none";
             _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
         }
 
-        // Multi-click tracking (main thread only): a press near the previous one within the window extends the click sequence.
-        const int MultiClickMs = 500;
-        const float MultiClickPx = 4f;
-        int clickCount;
-        int lastPressTick;
-        Vector2 lastPressPx;
+        // Touch emulation stays off (ADR 0003): raw touch events scroll, tap and fling without changing what the page reports about itself.
+        public void TouchDown(Vector2 uv, double timestamp)
+        {
+            Interlocked.Exchange(ref touchDownAt, Now);
+            SendTouch("touchStart", uv, timestamp);
+        }
 
-        public void PointerDown(Vector2 uv, PointerButton button)
+        public void TouchMove(Vector2 uv, double timestamp) => SendTouch("touchMove", uv, timestamp);
+
+        public void TouchUp(Vector2 uv, double timestamp) => SendTouch("touchEnd", uv, timestamp);
+
+        void SendTouch(string type, Vector2 uv, double timestamp)
         {
             RequireConnected();
-            var e = MouseEvent("mousePressed", uv);
-            var px = new Vector2((float)e["x"], (float)e["y"]);
-            int now = Environment.TickCount;
-            bool repeat = clickCount > 0 && now - lastPressTick <= MultiClickMs && (px - lastPressPx).magnitude <= MultiClickPx;
-            clickCount = repeat ? clickCount + 1 : 1;
-            lastPressTick = now;
-            lastPressPx = px;
-            buttonsDown |= ButtonBit(button);
-            e["button"] = button.ToString().ToLowerInvariant();
-            e["clickCount"] = clickCount;
-            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
+            var points = new JArray();
+            if (type != "touchEnd")
+                points.Add(new JObject { ["x"] = uv.x * options.ViewportWidth, ["y"] = (1 - uv.y) * options.ViewportHeight, ["id"] = 0 });
+            _ = Observe(page.SendAsync("Input.dispatchTouchEvent", new JObject { ["type"] = type, ["touchPoints"] = points, ["timestamp"] = timestamp }));
         }
 
-        public void PointerUp(Vector2 uv, PointerButton button)
-        {
-            RequireConnected();
-            buttonsDown &= ~ButtonBit(button);
-            var e = MouseEvent("mouseReleased", uv);
-            e["button"] = button.ToString().ToLowerInvariant();
-            e["clickCount"] = Math.Max(clickCount, 1);
-            _ = Observe(page.SendAsync("Input.dispatchMouseEvent", e));
-        }
         /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>
         public void Scroll(Vector2 uv, Vector2 delta)
         {

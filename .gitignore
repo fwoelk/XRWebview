@@ -28,3 +28,6 @@ sysinfo.txt
 *.unitypackage
 crashlytics-build.properties
 .DS_Store
+
+# Unity temporary files
+.utmp/

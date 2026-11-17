@@ -85,6 +85,17 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void Connect_InjectsHoverHighlightIntoNewDocumentsAndTheCurrentOne()
+        {
+            Connect("page");
+
+            var add = server.WaitForMessage("Page.addScriptToEvaluateOnNewDocument");
+            StringAssert.Contains("__xrHoverHighlight", (string)add.Params["source"]);
+            var eval = server.WaitForMessage("Runtime.evaluate");
+            StringAssert.Contains("__xrHoverHighlight", (string)eval.Params["expression"]);
+        }
+
+        [Test]
         public void Connect_SetsDefaultViewportAndStartsScreencast()
         {
             Connect("page");

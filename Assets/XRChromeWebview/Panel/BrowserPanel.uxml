@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="BrowserPanel.uss" />
+    <!-- The Toolbar and the Status Bar are the same height, so the page view stays centered on the Panel's transform. -->
+    <ui:VisualElement name="toolbar" class="bar">
+        <ui:Button name="back" text="&lt;" class="toolbar-button" />
+        <ui:Button name="forward" text="&gt;" class="toolbar-button" />
+        <ui:Button name="reload" text="R" class="toolbar-button" />
+        <!-- Shows the address like a field, but is a button: clicking it opens the Spatial Keyboard. -->
+        <ui:Button name="address" class="toolbar-address" />
+    </ui:VisualElement>
+    <!--
+        The ScrollView is not for scrolling (its content is as large as itself): the rig's thumbstick UI scroll action is enabled only while a
+        ScrollView is hovered, and it must reach the page. PageView stops the WheelEvent so the ScrollView never handles it.
+    -->
+    <ui:ScrollView name="page-scroll" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" style="width: 1280px; height: 720px;">
+        <!-- The page view: Viewport size in document pixels. PageView shows the Backend texture here and takes the tracked pointer events. -->
+        <ui:VisualElement name="page-view" style="width: 1280px; height: 720px;" />
+    </ui:ScrollView>
+    <ui:VisualElement name="status-bar" class="bar">
+        <ui:Label name="status" />
+    </ui:VisualElement>
+    <!-- Over the page view. Neither takes pointer events, so the page below keeps hover and touch. -->
+    <ui:VisualElement name="message" picking-mode="Ignore">
+        <ui:Label name="message-text" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:Label name="overlay" picking-mode="Ignore" />
+</ui:UXML>

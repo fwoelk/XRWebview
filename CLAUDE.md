@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Design stage only. The repo contains `README.md`, `handoff-openwebview-remote-chrome-cdp.md` and a Unity `.gitignore`; there is no Unity project, code, build or test setup yet. `handoff-openwebview-remote-chrome-cdp.md` is the full design (architecture, connectivity options, risks, milestones, open questions). Read it before starting, and confirm scope and the first milestone with the user before writing code.
+Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome, mouse and keyboard input) is merged; Quest work (milestone: Panel on Meta Quest 3, spec #10) is in progress: XR setup, the start script `scripts/start-remote-browser.sh` and the Panel connecting on the headset are in, Controller ray input, Spatial Keyboard and Overlay are in too. Still open: the headset checks (ticket #17) and whether `ClientWebSocket` works under IL2CPP on the Quest (unverified). `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
 
 ## Goal
 
@@ -14,8 +14,8 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 
 - `CdpClient`: `ClientWebSocket` wrapper (id/response matching, event dispatch). No UnityEngine dependency, so it can be tested in an edit-mode test assembly. Uses `com.unity.nuget.newtonsoft-json`, not `JsonUtility`.
 - `RemoteBrowserSession`: `Page.startScreencast` frames are decoded to a `Texture2D`. Every `Page.screencastFrame` must be answered with `Page.screencastFrameAck` (using the frame's `sessionId`), or Chrome stops sending frames.
-- Input mapper: panel UV (V flipped) × page pixel size becomes `Input.dispatchMouseEvent`. Text goes through `Input.insertText`, with `Input.dispatchKeyEvent` for Enter, Backspace and Tab.
-- `BrowserPanel`: quad with an unlit URP shader and a `MeshCollider` (needed for `RaycastHit.textureCoord`).
+- Input: XRI owns the pointing (docs/adr/0002). Page presses are touch events (`Input.dispatchTouchEvent`, docs/adr/0003), not mouse events; panel UV (V flipped) × page pixel size gives the page position. Text goes through `Input.insertText`, with `Input.dispatchKeyEvent` for Enter, Backspace and Tab.
+- `BrowserPanel`: a UI Toolkit document (UXML/USS) on a world-space panel with a Toolbar, the page view showing the screencast texture, and a Status Bar; XRI delivers the pointer events.
 - Editor-only Chrome launcher: must kill Chrome on `OnDisable`, play-mode exit and before domain reload. Orphaned Chrome processes are the main failure mode.
 - Keep the browser behind a small `IBrowserBackend` interface (for a mock backend and a possible later WebRTC backend). Do not build a plugin framework.
 
@@ -36,7 +36,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - After editing scripts outside the Editor: `unity command script recompile`, then `script recompile_status`.
 - Other commands: `script eval --file/--code`, `console get/clear`, `editor.playmode start/stop`, `build run --target Android --output-path ... --confirm`, `build status`.
 - `build run` needs the Editor open. Batch-mode builds need it closed and an `--execute-method` entry point.
-- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.5.6f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`). Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
+- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `scripts/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 
