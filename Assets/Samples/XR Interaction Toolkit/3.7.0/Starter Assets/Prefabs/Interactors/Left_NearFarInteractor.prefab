@@ -67,7 +67,7 @@ MonoBehaviour:
   m_CustomizeLinePropertiesForState: 1
   m_LinePropertyAnimationSpeed: 8
   m_NoValidHitProperties:
-    m_SmoothlyCurveLine: 1
+    m_SmoothlyCurveLine: 0
     m_LineBendRatio: 0.25
     m_AdjustWidth: 1
     m_StartWidth: 0.003
@@ -107,7 +107,7 @@ MonoBehaviour:
     m_CustomizeExpandLineDrawPercent: 1
     m_ExpandModeLineDrawPercent: 0.9
   m_UIHitProperties:
-    m_SmoothlyCurveLine: 1
+    m_SmoothlyCurveLine: 0
     m_LineBendRatio: 0.5
     m_AdjustWidth: 1
     m_StartWidth: 0.004
@@ -147,7 +147,7 @@ MonoBehaviour:
     m_CustomizeExpandLineDrawPercent: 1
     m_ExpandModeLineDrawPercent: 0.9
   m_UIPressHitProperties:
-    m_SmoothlyCurveLine: 1
+    m_SmoothlyCurveLine: 0
     m_LineBendRatio: 0.5
     m_AdjustWidth: 1
     m_StartWidth: 0.003
@@ -187,7 +187,7 @@ MonoBehaviour:
     m_CustomizeExpandLineDrawPercent: 1
     m_ExpandModeLineDrawPercent: 0.9
   m_SelectHitProperties:
-    m_SmoothlyCurveLine: 1
+    m_SmoothlyCurveLine: 0
     m_LineBendRatio: 0.5
     m_AdjustWidth: 1
     m_StartWidth: 0.003
@@ -227,7 +227,7 @@ MonoBehaviour:
     m_CustomizeExpandLineDrawPercent: 1
     m_ExpandModeLineDrawPercent: 0.75
   m_HoverHitProperties:
-    m_SmoothlyCurveLine: 1
+    m_SmoothlyCurveLine: 0
     m_LineBendRatio: 0.25
     m_AdjustWidth: 1
     m_StartWidth: 0.004
@@ -699,7 +699,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_CastOrigin: {fileID: 5745700813747042508}
-  m_EnableStabilization: 1
+  m_EnableStabilization: 0
   m_PositionStabilization: 0.25
   m_AngleStabilization: 20
   m_AimTargetObject: {fileID: 2442306273320644280}
@@ -710,7 +710,7 @@ MonoBehaviour:
   m_RaycastSnapVolumeInteraction: 1
   m_RaycastUIDocumentTriggerInteraction: 1
   m_TargetNumCurveSegments: 1
-  m_HitDetectionType: 2
+  m_HitDetectionType: 0
   m_CastDistance: 10
   m_SphereCastRadius: 0.1
   m_ConeCastAngle: 6
