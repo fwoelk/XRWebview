@@ -79,10 +79,13 @@ namespace XRChromeWebview
         void SetStatsSource(CdpBackend source)
         {
             if (source == statsSource) return;
-            if (statsSource != null) { statsSource.FrameDecoded -= OnFrameDecoded; statsSource.PointerToFrameLatency -= stats.AddLatency; statsSource.MoveToFrameLatency -= stats.AddMoveLatency; statsSource.FrameAcked -= stats.AddAck; }
+            if (statsSource != null) { statsSource.FrameDecoded -= OnFrameDecoded; statsSource.PointerToFrameLatency -= stats.AddLatency; statsSource.MoveToFrameLatency -= stats.AddMoveLatency; statsSource.FrameAcked -= stats.AddAck; statsSource.Trace -= OnTrace; }
             statsSource = source;
-            if (statsSource != null) { statsSource.FrameDecoded += OnFrameDecoded; statsSource.PointerToFrameLatency += stats.AddLatency; statsSource.MoveToFrameLatency += stats.AddMoveLatency; statsSource.FrameAcked += stats.AddAck; }
+            if (statsSource != null) { statsSource.FrameDecoded += OnFrameDecoded; statsSource.PointerToFrameLatency += stats.AddLatency; statsSource.MoveToFrameLatency += stats.AddMoveLatency; statsSource.FrameAcked += stats.AddAck; if (Debug.isDebugBuild && !Application.isEditor) statsSource.Trace += OnTrace; }
         }
+
+        // Device development builds only: one log line per Frame and Touch event, for scripts/capture-overlay-log.sh.
+        static void OnTrace(string line) => Debug.Log("XRChromeWebview trace " + line);
 
         void OnFrameDecoded(FrameTiming t) => stats.AddFrame(t.DecodedAtSeconds, t.DecodeMs);
     }

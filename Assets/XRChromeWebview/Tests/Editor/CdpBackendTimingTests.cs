@@ -130,59 +130,68 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void Touch_LowersTheScreencastQuality_AndRestoresItShortlyAfterRelease()
+        public void Trace_FrameLine_HasChromeCaptureTime_ReceiveTime_Size_AndScrollOffset()
         {
-            backend.Dispose();
-            backend = new CdpBackend(server.Endpoint, new BackendOptions
+            var lines = new List<string>();
+            backend.Trace += lines.Add;
+            double before = EpochNow();
+
+            server.EmitEvent("Page.screencastFrame", new JObject
             {
-                ViewportWidth = 1000, ViewportHeight = 500, JpegQuality = 70, TouchJpegQuality = 40, TouchScale = 0.5f, TouchRestoreDelayMs = 150,
+                ["data"] = Jpeg(32, 16),
+                ["metadata"] = new JObject { ["timestamp"] = 1700000000.5, ["scrollOffsetY"] = 250.25 },
+                ["sessionId"] = 1,
             });
-            if (!backend.ConnectAsync().Wait(5000)) Assert.Fail("Timed out");
-            Assert.AreEqual(70, (int)server.MessagesOf("Page.startScreencast").Last().Params["quality"]);
-            int baseline = server.MessagesOf("Page.startScreencast").Count; // the SetUp backend started one too
-
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
-            server.WaitForCount("Page.startScreencast", baseline + 1);
-            // Chrome refuses a second start while the screencast is active: it is stopped first.
-            Assert.AreEqual(1, server.MessagesOf("Page.stopScreencast").Count);
-            var order = server.Messages.Select(m => m.Method).Where(m => m == "Page.stopScreencast" || m == "Page.startScreencast").ToList();
-            Assert.AreEqual("Page.stopScreencast", order[order.Count - 2]);
-            Assert.AreEqual("Page.startScreencast", order[order.Count - 1]);
-            var lowered = server.MessagesOf("Page.startScreencast").Last().Params;
-            Assert.AreEqual(40, (int)lowered["quality"]);
-            Assert.AreEqual(500, (int)lowered["maxWidth"]);
-            Assert.AreEqual(250, (int)lowered["maxHeight"]);
-
-            backend.TouchMove(new Vector2(0.5f, 0.6f), 1.1);
-            backend.TouchUp(new Vector2(0.5f, 0.6f), 1.2);
+            server.WaitForCount("Page.screencastFrameAck", 1);
             backend.Pump();
-            Assert.AreEqual(baseline + 1, server.MessagesOf("Page.startScreencast").Count); // not restored right at release
 
-            Thread.Sleep(200);
-            backend.Pump();
-            server.WaitForCount("Page.startScreencast", baseline + 2);
-            var restored = server.MessagesOf("Page.startScreencast").Last().Params;
-            Assert.AreEqual(70, (int)restored["quality"]);
-            Assert.AreEqual(1000, (int)restored["maxWidth"]);
-            Assert.AreEqual(500, (int)restored["maxHeight"]);
+            Assert.AreEqual(2, lines.Count);
+            StringAssert.StartsWith("shown seq=1 ", lines[1]); // the Frame is on the Panel's texture after the decode
+            StringAssert.StartsWith("frame ", lines[0]);
+            StringAssert.Contains(" seq=1 ", lines[0]);
+            StringAssert.Contains(" chrome=1700000000.500000 ", lines[0]);
+            StringAssert.Contains(" scrollY=250.25", lines[0]);
+            Assert.Greater(Field(lines[0], "bytes"), 0.0);
+            Assert.That(Field(lines[0], "recv"), Is.InRange(before, EpochNow()));
         }
 
         [Test]
-        public void TouchAgainBeforeTheRestore_KeepsTheLoweredScreencast()
+        public void Trace_EveryReceivedFrameGetsALine_EvenWhenOnlyTheNewestIsShown()
         {
-            backend.Dispose();
-            backend = new CdpBackend(server.Endpoint, new BackendOptions { ViewportWidth = 1000, ViewportHeight = 500, TouchRestoreDelayMs = 150 });
-            if (!backend.ConnectAsync().Wait(5000)) Assert.Fail("Timed out");
-            int baseline = server.MessagesOf("Page.startScreencast").Count;
+            var lines = new List<string>();
+            backend.Trace += lines.Add;
 
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
-            backend.TouchUp(new Vector2(0.5f, 0.5f), 1.1);
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.2);
-            Thread.Sleep(250);
+            EmitFrame(1);
+            EmitFrame(2);
+            server.WaitForCount("Page.screencastFrameAck", 2);
             backend.Pump();
-            Thread.Sleep(100);
 
-            Assert.AreEqual(baseline + 1, server.MessagesOf("Page.startScreencast").Count); // one lowering, no restore while touching
+            Assert.AreEqual(2, lines.Count(l => l.StartsWith("frame ")));
+            Assert.AreEqual(1, lines.Count(l => l.StartsWith("shown seq=2 ")));
+        }
+
+        [Test]
+        public void Trace_TouchLine_HasTheWallClockSendTime()
+        {
+            var lines = new List<string>();
+            backend.Trace += lines.Add;
+            double before = EpochNow();
+
+            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+
+            Assert.AreEqual(1, lines.Count);
+            StringAssert.StartsWith("touch type=touchMove ", lines[0]);
+            Assert.That(Field(lines[0], "sent"), Is.InRange(before, EpochNow()));
+        }
+
+        static double EpochNow() => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+
+        static double Field(string line, string name)
+        {
+            foreach (var part in line.Split(' '))
+                if (part.StartsWith(name + "="))
+                    return double.Parse(part.Substring(name.Length + 1), System.Globalization.CultureInfo.InvariantCulture);
+            throw new AssertionException("No field '" + name + "' in: " + line);
         }
 
         [Test]
