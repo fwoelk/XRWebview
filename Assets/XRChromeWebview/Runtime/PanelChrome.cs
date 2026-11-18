@@ -79,9 +79,9 @@ namespace XRChromeWebview
         void SetStatsSource(CdpBackend source)
         {
             if (source == statsSource) return;
-            if (statsSource != null) { statsSource.FrameDecoded -= OnFrameDecoded; statsSource.PointerToFrameLatency -= stats.AddLatency; }
+            if (statsSource != null) { statsSource.FrameDecoded -= OnFrameDecoded; statsSource.PointerToFrameLatency -= stats.AddLatency; statsSource.MoveToFrameLatency -= stats.AddMoveLatency; statsSource.FrameAcked -= stats.AddAck; }
             statsSource = source;
-            if (statsSource != null) { statsSource.FrameDecoded += OnFrameDecoded; statsSource.PointerToFrameLatency += stats.AddLatency; }
+            if (statsSource != null) { statsSource.FrameDecoded += OnFrameDecoded; statsSource.PointerToFrameLatency += stats.AddLatency; statsSource.MoveToFrameLatency += stats.AddMoveLatency; statsSource.FrameAcked += stats.AddAck; }
         }
 
         void OnFrameDecoded(FrameTiming t) => stats.AddFrame(t.DecodedAtSeconds, t.DecodeMs);

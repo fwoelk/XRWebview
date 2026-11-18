@@ -75,6 +75,60 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
+        public void TouchMove_ThenNextDecodedFrame_ReportsMoveToFrameLatencyOnce()
+        {
+            var latencies = new List<double>();
+            backend.MoveToFrameLatency += latencies.Add;
+
+            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+            Thread.Sleep(60);
+            EmitFrame(1);
+            server.WaitForCount("Page.screencastFrameAck", 1);
+            Assert.IsEmpty(latencies); // not displayed before the main-thread decode
+            backend.Pump();
+            EmitFrame(2);
+            server.WaitForCount("Page.screencastFrameAck", 2);
+            backend.Pump();
+
+            Assert.AreEqual(1, latencies.Count);
+            Assert.GreaterOrEqual(latencies[0], 55.0);
+            Assert.Less(latencies[0], 5000.0);
+        }
+
+        [Test]
+        public void TwoMovesBeforeAFrame_MeasureFromTheOldestUnansweredMove()
+        {
+            var latencies = new List<double>();
+            backend.MoveToFrameLatency += latencies.Add;
+
+            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+            Thread.Sleep(60);
+            backend.TouchMove(new Vector2(0.5f, 0.6f), 1.1);
+            EmitFrame(1);
+            server.WaitForCount("Page.screencastFrameAck", 1);
+            backend.Pump();
+
+            Assert.AreEqual(1, latencies.Count);
+            Assert.GreaterOrEqual(latencies[0], 55.0);
+        }
+
+        [Test]
+        public void FrameAck_ReportsReceiveToAckTime()
+        {
+            var acks = new List<double>();
+            backend.FrameAcked += acks.Add;
+
+            EmitFrame(1);
+            server.WaitForCount("Page.screencastFrameAck", 1);
+            var end = DateTime.UtcNow.AddSeconds(5);
+            while (acks.Count == 0 && DateTime.UtcNow < end) { backend.Pump(); Thread.Sleep(5); }
+
+            Assert.AreEqual(1, acks.Count);
+            Assert.GreaterOrEqual(acks[0], 0.0);
+            Assert.Less(acks[0], 5000.0);
+        }
+
+        [Test]
         public void FrameWithoutPriorTouchDown_ReportsNoLatency()
         {
             var latencies = new List<double>();
