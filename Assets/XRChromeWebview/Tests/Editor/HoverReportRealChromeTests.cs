@@ -63,12 +63,11 @@ namespace XRChromeWebview.Tests
         // Centre of a 1280x720 Viewport box starting at (x, y), as Panel texture coordinates.
         static Vector2 Uv(float x, float y) => new Vector2((x + 100f) / 1280f, 1f - (y + 25f) / 720f);
 
-        // A tap as the Panel sends it: touch events with epoch timestamps.
+        // A tap as the Panel sends it: touch events.
         void Tap(Vector2 uv)
         {
-            double t = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
-            backend.TouchDown(uv, t);
-            backend.TouchUp(uv, t + 0.05);
+            backend.TouchDown(uv);
+            backend.TouchUp(uv);
         }
 
         [Test]

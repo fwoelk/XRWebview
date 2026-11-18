@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -46,13 +48,12 @@ namespace XRChromeWebview.Tests
         }
 
         [Test]
-        public void TouchDown_SendsTouchStartWithOnePointAtUvAndTimestamp()
+        public void TouchDown_SendsTouchStartWithOnePointAtUv()
         {
-            backend.TouchDown(new Vector2(0.25f, 0.8f), 1234.5);
+            backend.TouchDown(new Vector2(0.25f, 0.8f));
 
             var m = server.WaitForMessage("Input.dispatchTouchEvent");
             Assert.AreEqual("touchStart", (string)m.Params["type"]);
-            Assert.AreEqual(1234.5, (double)m.Params["timestamp"], 1e-6);
             var points = (Newtonsoft.Json.Linq.JArray)m.Params["touchPoints"];
             Assert.AreEqual(1, points.Count);
             Assert.AreEqual(250.0, (double)points[0]["x"], 0.01);
@@ -62,22 +63,37 @@ namespace XRChromeWebview.Tests
         [Test]
         public void TouchMove_SendsTouchMoveWithTheSameTouchId()
         {
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
-            backend.TouchMove(new Vector2(0.5f, 0.6f), 1.016);
+            backend.TouchDown(new Vector2(0.5f, 0.5f));
+            backend.TouchMove(new Vector2(0.5f, 0.6f));
 
             server.WaitForCount("Input.dispatchTouchEvent", 2);
             var events = server.MessagesOf("Input.dispatchTouchEvent");
             Assert.AreEqual("touchMove", (string)events[1].Params["type"]);
-            Assert.AreEqual(1.016, (double)events[1].Params["timestamp"], 1e-6);
             Assert.AreEqual(200.0, (double)events[1].Params["touchPoints"][0]["y"], 0.01);
             Assert.AreEqual((int)events[0].Params["touchPoints"][0]["id"], (int)events[1].Params["touchPoints"][0]["id"]);
+        }
+
+        // Chrome holds back touch input stamped ahead of its own clock, and this device's clock differs from the Remote Browser's (#36):
+        // the events carry no timestamp and Chrome stamps them on arrival.
+        [Test]
+        public void TouchEvents_CarryNoTimestamp_EvenAfterFramesWithCaptureTimes()
+        {
+            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = FakeCdpServer.Jpeg(8, 8), ["metadata"] = new JObject { ["timestamp"] = 1700000000.0 }, ["sessionId"] = 1 });
+            server.WaitForCount("Page.screencastFrameAck", 1);
+
+            backend.TouchDown(new Vector2(0.5f, 0.5f));
+            backend.TouchMove(new Vector2(0.5f, 0.6f));
+            backend.TouchUp(new Vector2(0.5f, 0.6f));
+
+            server.WaitForCount("Input.dispatchTouchEvent", 3);
+            foreach (var m in server.MessagesOf("Input.dispatchTouchEvent")) Assert.IsNull(m.Params["timestamp"]);
         }
 
         [Test]
         public void TouchUp_SendsTouchEndWithoutPoints()
         {
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
-            backend.TouchUp(new Vector2(0.5f, 0.5f), 1.1);
+            backend.TouchDown(new Vector2(0.5f, 0.5f));
+            backend.TouchUp(new Vector2(0.5f, 0.5f));
 
             server.WaitForCount("Input.dispatchTouchEvent", 2);
             var up = server.MessagesOf("Input.dispatchTouchEvent")[1];
@@ -88,8 +104,8 @@ namespace XRChromeWebview.Tests
         [Test]
         public void Touch_DoesNotEnableTouchEmulation()
         {
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
-            backend.TouchUp(new Vector2(0.5f, 0.5f), 1.1);
+            backend.TouchDown(new Vector2(0.5f, 0.5f));
+            backend.TouchUp(new Vector2(0.5f, 0.5f));
 
             server.WaitForCount("Input.dispatchTouchEvent", 2);
             Assert.IsEmpty(server.MessagesOf("Emulation.setTouchEmulationEnabled"));
@@ -146,9 +162,9 @@ namespace XRChromeWebview.Tests
             while (backend.IsConnected && System.DateTime.UtcNow < end) System.Threading.Thread.Sleep(10);
 
             Assert.Throws<System.InvalidOperationException>(() => backend.PointerMove(Vector2.zero));
-            Assert.Throws<System.InvalidOperationException>(() => backend.TouchDown(Vector2.zero, 0));
-            Assert.Throws<System.InvalidOperationException>(() => backend.TouchMove(Vector2.zero, 0));
-            Assert.Throws<System.InvalidOperationException>(() => backend.TouchUp(Vector2.zero, 0));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchDown(Vector2.zero));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchMove(Vector2.zero));
+            Assert.Throws<System.InvalidOperationException>(() => backend.TouchUp(Vector2.zero));
             Assert.Throws<System.InvalidOperationException>(() => backend.Scroll(Vector2.zero, Vector2.one));
             Assert.Throws<System.InvalidOperationException>(() => backend.InsertText("x"));
             Assert.Throws<System.InvalidOperationException>(() => backend.Key(BrowserKey.Tab));

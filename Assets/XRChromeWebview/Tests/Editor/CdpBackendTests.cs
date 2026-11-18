@@ -29,17 +29,10 @@ namespace XRChromeWebview.Tests
             Wait(backend.ConnectAsync());
         }
 
-        static string Jpeg(int w, int h)
-        {
-            var t = new Texture2D(w, h);
-            try { return Convert.ToBase64String(t.EncodeToJPG()); }
-            finally { UnityEngine.Object.DestroyImmediate(t); }
-        }
-
         void EmitFrame(int sessionId, int w, int h) =>
             server.EmitEvent("Page.screencastFrame", new JObject
             {
-                ["data"] = Jpeg(w, h),
+                ["data"] = FakeCdpServer.Jpeg(w, h),
                 ["metadata"] = new JObject(),
                 ["sessionId"] = sessionId,
             });

@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace XRChromeWebview.Tests
 {
@@ -36,6 +37,14 @@ namespace XRChromeWebview.Tests
         int createdCount;
 
         public string Endpoint { get; }
+
+        /// <summary>A small JPEG as base64, the payload of a <c>Page.screencastFrame</c> event.</summary>
+        public static string Jpeg(int width, int height)
+        {
+            var t = new Texture2D(width, height);
+            try { return Convert.ToBase64String(t.EncodeToJPG()); }
+            finally { UnityEngine.Object.DestroyImmediate(t); }
+        }
 
         public FakeCdpServer(params string[] targetTypes)
         {

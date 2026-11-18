@@ -53,6 +53,12 @@ namespace XRChromeWebview.Tests
             }
         }
 
+        void WaitFor(double seconds)
+        {
+            var end = DateTime.UtcNow.AddSeconds(seconds);
+            while (DateTime.UtcNow < end) { backend.Pump(); Thread.Sleep(10); }
+        }
+
         [Test]
         public void WheelScroll_MovesThePageUnderTheStillPointer()
         {
@@ -62,6 +68,42 @@ namespace XRChromeWebview.Tests
 
             backend.Scroll(uv, new Vector2(0f, 600f)); // the far link moves under the Pointer
             WaitPumped(() => hovers.Count >= 2 && hovers[hovers.Count - 1].Link == "https://example.com/far");
+        }
+
+        const string TapPage = @"<!doctype html><html><body style='margin:0;height:5000px'>
+<input type='text' style='position:absolute;left:100px;top:700px;width:300px;height:40px;box-sizing:border-box'>
+</body></html>";
+
+        // A touch drag scrolls the page by the finger distance minus Chrome's touch slop (about 15 px, measured with scripts outside the
+        // Editor: #36). After a 600 px drag the text field at page y 700 to 740 is at screen y 100 to 140 minus the slop: a tap at y 125 focuses
+        // it when the scroll was 575 to 615 px.
+        [Test]
+        public void TouchDrag_ScrollsThePage_ByTheFingerDistanceMinusTheTouchSlop()
+        {
+            const float dragPixels = 600f, stepPixels = 20f, x = 600f, startY = 650f;
+            Vector2 Uv(float px, float py) => new Vector2(px / 1280f, 1f - py / 720f);
+            bool focused = false;
+            backend.EditableFocusChanged += editable => focused |= editable;
+            loaded = false;
+            backend.Navigate("data:text/html," + Uri.EscapeDataString(TapPage));
+            WaitPumped(() => loaded);
+            WaitFor(0.8); // Chrome takes touch input only after its first committed frame
+
+            backend.TouchDown(Uv(x, startY));
+            for (float moved = stepPixels; moved <= dragPixels; moved += stepPixels)
+            {
+                backend.TouchMove(Uv(x, startY - moved));
+                Thread.Sleep(16); // one display frame per move, like the headset
+                backend.Pump();
+            }
+            WaitFor(0.4); // the finger rests, so there is no fling after the release
+            backend.TouchUp(Uv(x, startY - dragPixels));
+            WaitFor(0.3);
+
+            var tap = Uv(250f, 125f);
+            backend.TouchDown(tap);
+            backend.TouchUp(tap);
+            WaitPumped(() => focused);
         }
     }
 }

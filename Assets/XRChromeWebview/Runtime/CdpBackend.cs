@@ -55,6 +55,27 @@ namespace XRChromeWebview
         /// <summary>Raised from <see cref="Pump"/> with the milliseconds between a Touch start and the next received Frame.</summary>
         public event Action<double> PointerToFrameLatency;
 
+        /// <summary>
+        /// Raised from <see cref="Pump"/> with the milliseconds between the oldest <see cref="TouchMove"/> that no Frame has answered yet
+        /// and the end of the decode of the next Frame (the moment the changed page is on the texture).
+        /// </summary>
+        public event Action<double> MoveToFrameLatency;
+
+        /// <summary>Raised from <see cref="Pump"/> with the milliseconds from receiving a Frame until Chrome replied to its acknowledgement.</summary>
+        public event Action<double> FrameAcked;
+
+        /// <summary>
+        /// One line per received Frame, shown Frame and Touch event, with wall-clock (Unix epoch) seconds, so a log from the headset and
+        /// the Remote Browser's Frame capture times can be compared. Raised on the main thread from <see cref="Pump"/> and the touch calls.
+        /// Nothing is formatted while there is no subscriber.
+        /// </summary>
+        public event Action<string> Trace;
+
+        /// <summary>Wall-clock seconds since the Unix epoch: the clock of the <see cref="Trace"/> lines.</summary>
+        public static double EpochNow => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+
+        static string Seconds(double v) => v.ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
+
         /// <summary>The clock of all Backend timings (<see cref="FrameTiming"/>, latency): <see cref="Stopwatch"/> seconds.</summary>
         public static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -71,7 +92,7 @@ namespace XRChromeWebview
 
         readonly BackendOptions options;
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
-        sealed class PendingFrame { public byte[] Data; public double ReceivedAt; }
+        sealed class PendingFrame { public byte[] Data; public double ReceivedAt; public double MovedAt = double.NaN; public int Seq; }
         PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
@@ -105,12 +126,17 @@ namespace XRChromeWebview
                 double start = Now;
                 Texture.LoadImage(newest.Data);
                 double end = Now;
+                Trace?.Invoke($"shown seq={newest.Seq} at={Seconds(EpochNow)}");
                 FrameDecoded?.Invoke(new FrameTiming(newest.ReceivedAt, end, (end - start) * 1000.0));
+                if (!double.IsNaN(newest.MovedAt)) MoveToFrameLatency?.Invoke((end - newest.MovedAt) * 1000.0);
             }
         }
 
         // Time of the latest Touch start that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
         double touchDownAt = double.NaN;
+        // Time of the oldest TouchMove that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
+        double touchMoveAt = double.NaN;
+        int frameSeq;
 
         void OnEvent(string method, JObject p)
         {
@@ -119,14 +145,29 @@ namespace XRChromeWebview
                 case "Page.screencastFrame":
                     var data = Convert.FromBase64String((string)p["data"]);
                     double receivedAt = Now;
-                    Interlocked.Exchange(ref newestFrame, new PendingFrame { Data = data, ReceivedAt = receivedAt });
+                    int seq = Interlocked.Increment(ref frameSeq);
+                    if (Trace != null)
+                    {
+                        var meta = p["metadata"];
+                        string line = $"frame seq={seq} chrome={Seconds((double?)meta?["timestamp"] ?? double.NaN)} recv={Seconds(EpochNow)} " +
+                                      $"bytes={data.Length} scrollY={((double?)meta?["scrollOffsetY"] ?? double.NaN).ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+                        mainThread.Enqueue(() => Trace?.Invoke(line));
+                    }
+                    // A superseded undecoded Frame hands its older unanswered move on: the move is answered when a Frame is shown.
+                    var frame = new PendingFrame { Data = data, ReceivedAt = receivedAt, MovedAt = Interlocked.Exchange(ref touchMoveAt, double.NaN), Seq = seq };
+                    while (true)
+                    {
+                        var old = newestFrame;
+                        if (old != null && !double.IsNaN(old.MovedAt)) frame.MovedAt = old.MovedAt;
+                        if (ReferenceEquals(Interlocked.CompareExchange(ref newestFrame, frame, old), old)) break;
+                    }
                     double downAt = Interlocked.Exchange(ref touchDownAt, double.NaN);
                     if (!double.IsNaN(downAt))
                     {
                         double ms = (receivedAt - downAt) * 1000.0;
                         mainThread.Enqueue(() => PointerToFrameLatency?.Invoke(ms));
                     }
-                    _ = AckAsync(page, (int)p["sessionId"]);
+                    _ = AckAsync(page, (int)p["sessionId"], receivedAt);
                     break;
                 case "Runtime.bindingCalled":
                     if ((string)p["name"] == HoverHighlight.BindingName) OnPageReport((string)p["payload"]);
@@ -260,9 +301,14 @@ namespace XRChromeWebview
 
         void Fail(string message) => mainThread.Enqueue(() => Error?.Invoke("Remote Browser command failed: " + message));
 
-        static async Task AckAsync(CdpClient client, int sessionId)
+        async Task AckAsync(CdpClient client, int sessionId, double receivedAt)
         {
-            try { await client.SendAsync("Page.screencastFrameAck", new JObject { ["sessionId"] = sessionId }).ConfigureAwait(false); }
+            try
+            {
+                await client.SendAsync("Page.screencastFrameAck", new JObject { ["sessionId"] = sessionId }).ConfigureAwait(false);
+                double ms = (Now - receivedAt) * 1000.0;
+                mainThread.Enqueue(() => FrameAcked?.Invoke(ms));
+            }
             catch (Exception) { /* connection gone */ }
         }
 
@@ -380,23 +426,30 @@ namespace XRChromeWebview
         }
 
         // Touch emulation stays off (ADR 0003): raw touch events scroll, tap and fling without changing what the page reports about itself.
-        public void TouchDown(Vector2 uv, double timestamp)
-        {
-            Interlocked.Exchange(ref touchDownAt, Now);
-            SendTouch("touchStart", uv, timestamp);
-        }
-
-        public void TouchMove(Vector2 uv, double timestamp) => SendTouch("touchMove", uv, timestamp);
-
-        public void TouchUp(Vector2 uv, double timestamp) => SendTouch("touchEnd", uv, timestamp);
-
-        void SendTouch(string type, Vector2 uv, double timestamp)
+        public void TouchDown(Vector2 uv)
         {
             RequireConnected();
+            Interlocked.Exchange(ref touchDownAt, Now);
+            SendTouch("touchStart", uv);
+        }
+
+        public void TouchMove(Vector2 uv)
+        {
+            Interlocked.CompareExchange(ref touchMoveAt, Now, double.NaN);
+            SendTouch("touchMove", uv);
+        }
+
+        public void TouchUp(Vector2 uv) => SendTouch("touchEnd", uv);
+
+        void SendTouch(string type, Vector2 uv)
+        {
+            RequireConnected();
+            Trace?.Invoke($"touch type={type} sent={Seconds(EpochNow)}");
             var points = new JArray();
             if (type != "touchEnd")
                 points.Add(new JObject { ["x"] = uv.x * options.ViewportWidth, ["y"] = (1 - uv.y) * options.ViewportHeight, ["id"] = 0 });
-            _ = Observe(page.SendAsync("Input.dispatchTouchEvent", new JObject { ["type"] = type, ["touchPoints"] = points, ["timestamp"] = timestamp }));
+            var e = new JObject { ["type"] = type, ["touchPoints"] = points };
+            _ = Observe(page.SendAsync("Input.dispatchTouchEvent", e));
         }
 
         /// <summary>Wheel delta in page pixels; positive y scrolls the page down (CDP convention).</summary>

@@ -41,10 +41,10 @@ namespace XRChromeWebview
         /// <summary>Moves the page's mouse pointer (hover only; presses are Touches).</summary>
         void PointerMove(Vector2 uv);
 
-        /// <summary>A Touch begins at <paramref name="uv"/>. <paramref name="timestamp"/> is seconds since the Unix epoch, taken from the Unity frame time, so Chrome's momentum follows the hand and not the network.</summary>
-        void TouchDown(Vector2 uv, double timestamp);
-        void TouchMove(Vector2 uv, double timestamp);
-        void TouchUp(Vector2 uv, double timestamp);
+        /// <summary>A Touch begins at <paramref name="uv"/>. Touch events carry no timestamp: Chrome stamps them on arrival (a stamp from this device's clock, which differs from the Remote Browser's, makes Chrome hold the input back, #36).</summary>
+        void TouchDown(Vector2 uv);
+        void TouchMove(Vector2 uv);
+        void TouchUp(Vector2 uv);
         void Scroll(Vector2 uv, Vector2 delta);
         void InsertText(string text);
         void Key(BrowserKey key);

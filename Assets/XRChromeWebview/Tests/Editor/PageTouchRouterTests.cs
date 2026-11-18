@@ -6,7 +6,6 @@ namespace XRChromeWebview.Tests
     public class PageTouchRouterTests
     {
         RecordingBackend backend;
-        double now;
         PageTouchRouter router;
 
         static readonly Vector2 A = new Vector2(0.25f, 0.5f), B = new Vector2(0.75f, 0.5f);
@@ -17,16 +16,15 @@ namespace XRChromeWebview.Tests
         public void SetUp()
         {
             backend = new RecordingBackend();
-            now = 100.0;
-            router = new PageTouchRouter(() => backend, () => now, 0.2f, 1200f);
+            router = new PageTouchRouter(() => backend, 0.2f, 1200f);
         }
 
         [Test]
-        public void Press_StartsATouchAtTheUvWithTheFrameTimestamp()
+        public void Press_StartsATouchAtTheUv()
         {
             Assert.IsTrue(router.Down(1, A));
 
-            CollectionAssert.AreEqual(new[] { "down 0.25,0.5 @100" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "down 0.25,0.5" }, backend.Calls);
             Assert.IsTrue(router.Touching);
             Assert.AreEqual(1, router.TouchPointer);
         }
@@ -35,12 +33,10 @@ namespace XRChromeWebview.Tests
         public void MoveAndRelease_OfTheOwner_AreTouchMoveAndTouchEnd_NoMouseMoves()
         {
             router.Down(1, A);
-            now = 100.016;
             router.Move(1, B);
-            now = 100.032;
             Assert.IsTrue(router.Up(1, B));
 
-            CollectionAssert.AreEqual(new[] { "down 0.25,0.5 @100", "touchmove 0.75,0.5 @100.016", "up 0.75,0.5 @100.032" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "down 0.25,0.5", "touchmove 0.75,0.5", "up 0.75,0.5" }, backend.Calls);
             Assert.IsFalse(router.Touching);
         }
 
@@ -76,7 +72,7 @@ namespace XRChromeWebview.Tests
 
             router.Move(1, B);
 
-            CollectionAssert.AreEqual(new[] { "touchmove 0.75,0.5 @100" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "touchmove 0.75,0.5" }, backend.Calls);
         }
 
         [Test]
@@ -88,7 +84,7 @@ namespace XRChromeWebview.Tests
 
             Assert.IsTrue(router.Down(2, B));
 
-            CollectionAssert.AreEqual(new[] { "down 0.75,0.5 @100" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "down 0.75,0.5" }, backend.Calls);
             Assert.AreEqual(2, router.TouchPointer);
         }
 
@@ -184,7 +180,7 @@ namespace XRChromeWebview.Tests
 
             router.Up(1, new Vector2(1f, 0f)); // clamped to the page edge by the caller
 
-            CollectionAssert.AreEqual(new[] { "up 1,0 @100", OffPageMove }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "up 1,0", OffPageMove }, backend.Calls);
             Assert.IsFalse(router.Touching);
         }
 
@@ -194,7 +190,7 @@ namespace XRChromeWebview.Tests
             router.Down(1, A);
             router.Up(1, A);
 
-            CollectionAssert.AreEqual(new[] { "down 0.25,0.5 @100", "up 0.25,0.5 @100" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "down 0.25,0.5", "up 0.25,0.5" }, backend.Calls);
             Assert.IsTrue(router.TryGetPointer(out _));
         }
 
@@ -218,7 +214,7 @@ namespace XRChromeWebview.Tests
 
             Assert.IsTrue(router.Cancel(1));
 
-            CollectionAssert.AreEqual(new[] { "up 0.75,0.5 @100" }, backend.Calls);
+            CollectionAssert.AreEqual(new[] { "up 0.75,0.5" }, backend.Calls);
             Assert.IsFalse(router.Touching);
         }
 
