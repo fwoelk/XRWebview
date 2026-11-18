@@ -21,7 +21,7 @@ One image of the page's current appearance, delivered by the Remote Browser.
 _Avoid_: Screenshot, snapshot
 
 **Viewport**:
-The page's own pixel size as the Remote Browser lays it out, independent of the Panel's physical size.
+The page's own pixel size as the Remote Browser lays it out. One Viewport pixel always has the same physical size on the Panel, so resizing the Panel changes the Viewport.
 _Avoid_: Resolution, screen size
 
 **Backend**:
@@ -55,6 +55,10 @@ _Avoid_: Address bar, nav bar
 **Status Bar**:
 The strip below the Panel showing the connection state, page loading and a hovered link's address.
 _Avoid_: Footer, info bar
+
+**Resize handle**:
+The grabbable mark at the outer bottom-right corner of the Panel; dragging it changes the Panel's size and, with it, the Viewport.
+_Avoid_: Corner, scale handle
 
 **Overlay**:
 Development-only statistics (decode time, frame rate, click-to-frame latency) drawn on the Panel.
