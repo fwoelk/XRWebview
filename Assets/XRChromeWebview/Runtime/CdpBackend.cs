@@ -65,7 +65,7 @@ namespace XRChromeWebview
         public event Action<double> FrameAcked;
 
         /// <summary>
-        /// One line per Frame, Touch event and screencast restart, with wall-clock (Unix epoch) seconds, so a log from the headset and
+        /// One line per received Frame, shown Frame and Touch event, with wall-clock (Unix epoch) seconds, so a log from the headset and
         /// the Remote Browser's Frame capture times can be compared. Raised on the main thread from <see cref="Pump"/> and the touch calls.
         /// Nothing is formatted while there is no subscriber.
         /// </summary>

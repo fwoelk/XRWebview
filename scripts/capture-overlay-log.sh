@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Saves what a development build on the Quest logs: the Overlay line once a second and the trace lines (one per Frame,
-# Touch event and screencast restart). The first line holds the clock offset (Quest minus laptop, seconds), because the two
+# Saves what a development build on the Quest logs: the Overlay line once a second and the trace lines (one per received
+# Frame, shown Frame and Touch event). The first line holds the clock offset (Quest minus laptop, seconds), because the two
 # clocks differ by seconds and the trace compares the Remote Browser's Frame capture times with the Quest's receive times.
 # Usage: scripts/capture-overlay-log.sh [output-file]   (stop with Ctrl-C; default overlay.log in the project folder)
 set -euo pipefail
