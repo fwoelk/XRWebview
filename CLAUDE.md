@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome, mouse and keyboard input) is merged; Quest work (milestone: Panel on Meta Quest 3, spec #10) is in progress: XR setup, the start script `scripts/start-remote-browser.sh` and the Panel connecting on the headset are in, Controller ray input, Spatial Keyboard and Overlay are in too. Still open: the headset checks (ticket #17) and whether `ClientWebSocket` works under IL2CPP on the Quest (unverified). `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
+Code exists. Milestone 1 (Panel in the Editor against an Editor-launched Chrome) and the Quest milestone (Panel on Meta Quest 3, spec #10) are done: XR setup, the start script `scripts/start-remote-browser.sh`, the Panel connecting on the headset, controller ray input (as touch events, #30), Spatial Keyboard, Toolbar, Status Bar and the development-build Overlay. `ClientWebSocket` works under IL2CPP on the Quest (#13). JPEG decode on the Quest CPU is borderline, about 10 ms per Frame (#17). Open gaps against the #30 decisions are in #37. `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
 
 ## Goal
 
@@ -35,14 +35,16 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - **Do not use the `unity-editor-mcp` tools.** They attached to the wrong project earlier. Use the `unity` CLI instead.
 - After editing scripts outside the Editor: `unity command script recompile`, then `script recompile_status`.
 - Other commands: `script eval --file/--code`, `console get/clear`, `editor.playmode start/stop`, `build run --target Android --output-path ... --confirm`, `build status`.
+- `build run` ignores the Editor's Development Build flag and builds a release player unless you pass `--options '["Development"]'` (a JSON array). The Overlay and `DEBUG` code exist only in a development build, so use this option for headset measurements.
 - `build run` needs the Editor open. Batch-mode builds need it closed and an `--execute-method` entry point.
+- The Editor drops the XR General Settings and OpenXR entries from `preloadedAssets` in `ProjectSettings/ProjectSettings.asset` when it quits: run `git restore ProjectSettings/ProjectSettings.asset` afterwards (the committed version is correct).
 - Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `scripts/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 
 ## Security
 
-A CDP port gives full browser control. Bind it to localhost only, use a throwaway `--user-data-dir`, and never expose it beyond a trusted LAN. Whether Chrome honors `--remote-debugging-address`, and whether `--remote-allow-origins` is needed for `ClientWebSocket`, is unverified.
+A CDP port gives full browser control. Bind it to localhost only, use a throwaway `--user-data-dir`, and never expose it beyond a trusted LAN. `--remote-allow-origins` is not needed for `ClientWebSocket` (#13). Whether Chrome honors `--remote-debugging-address` is unverified.
 
 ## Conventions
 
