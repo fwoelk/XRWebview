@@ -23,17 +23,12 @@ namespace XRChromeWebview
         PageTouchRouter router;
         VisualElement pageView;
         Texture shownTexture;
-        double epochOffset;
         PanelReticle reticle;
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
 
-        /// <summary>Seconds since the Unix epoch at the current Unity frame, for Chrome's touch timestamps.</summary>
-        double FrameTimestamp => epochOffset + Time.unscaledTimeAsDouble;
-
         void OnEnable()
         {
-            epochOffset = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds - Time.realtimeSinceStartupAsDouble;
-            router = new PageTouchRouter(() => panel.TryGetConnectedBackend(out var b) ? b : null, () => FrameTimestamp, scrollDeadzone, scrollPixelsPerSecond);
+            router = new PageTouchRouter(() => panel.TryGetConnectedBackend(out var b) ? b : null, scrollDeadzone, scrollPixelsPerSecond);
             pageView = GetComponent<UIDocument>().rootVisualElement?.Q<VisualElement>(ElementName);
             if (pageView == null)
             {

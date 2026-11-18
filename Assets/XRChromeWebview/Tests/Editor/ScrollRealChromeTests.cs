@@ -81,10 +81,10 @@ namespace XRChromeWebview.Tests
             loaded = false;
             backend.Navigate("data:text/html," + Uri.EscapeDataString(DragPage));
             WaitPumped(() => loaded);
-            backend.TouchDown(Uv(startY), Timestamp());
+            backend.TouchDown(Uv(startY));
             for (float moved = stepPixels; moved <= dragPixels; moved += stepPixels)
             {
-                backend.TouchMove(Uv(startY - moved), Timestamp());
+                backend.TouchMove(Uv(startY - moved));
                 Thread.Sleep(16); // one display frame per move, like the headset
                 backend.Pump();
             }
@@ -103,12 +103,11 @@ namespace XRChromeWebview.Tests
             int scrolled = int.Parse(titles.FindLast(t => t.StartsWith("y")).Substring(1)); // the first titles are the page's address
             float slop = dragPixels - scrolled;
             TestContext.WriteLine($"touch slop: the finger moved {dragPixels} px, the page scrolled {scrolled} px, offset {slop} px");
-            backend.TouchUp(Uv(startY - dragPixels), Timestamp());
+            backend.TouchUp(Uv(startY - dragPixels));
 
             Assert.GreaterOrEqual(slop, 0f, "the page scrolled further than the finger");
             Assert.LessOrEqual(slop, 30f, "the page lags the finger by more than the expected touch slop");
         }
 
-        static double Timestamp() => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
     }
 }

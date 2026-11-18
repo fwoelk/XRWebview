@@ -135,10 +135,6 @@ namespace XRChromeWebview
         double touchDownAt = double.NaN;
         // Time of the oldest TouchMove that no Frame has answered yet (NaN: none). Written on the main thread, consumed on the receive thread.
         double touchMoveAt = double.NaN;
-        // Remote Browser clock behind this device's clock, in seconds (NaN: unknown). Smallest of (receive time - capture time) over the Frames:
-        // that is the true difference plus the shortest transit, so a shifted timestamp is never ahead of the Remote Browser's clock.
-        // Written on the receive thread, read on the main thread.
-        double clockDifference = double.NaN;
         int frameSeq;
 
         void OnEvent(string method, JObject p)
@@ -148,12 +144,6 @@ namespace XRChromeWebview
                 case "Page.screencastFrame":
                     var data = Convert.FromBase64String((string)p["data"]);
                     double receivedAt = Now;
-                    double? captured = (double?)p["metadata"]?["timestamp"];
-                    if (captured != null)
-                    {
-                        double sample = EpochNow - captured.Value, known = Volatile.Read(ref clockDifference);
-                        if (double.IsNaN(known) || sample < known) Volatile.Write(ref clockDifference, sample);
-                    }
                     int seq = Interlocked.Increment(ref frameSeq);
                     if (Trace != null)
                     {
@@ -360,7 +350,6 @@ namespace XRChromeWebview
                     ["deviceScaleFactor"] = 1,
                     ["mobile"] = false,
                 }).ConfigureAwait(false);
-                Volatile.Write(ref clockDifference, double.NaN);
                 await page.SendAsync("Page.startScreencast", new JObject
                 {
                     ["format"] = "jpeg",
@@ -436,22 +425,22 @@ namespace XRChromeWebview
         }
 
         // Touch emulation stays off (ADR 0003): raw touch events scroll, tap and fling without changing what the page reports about itself.
-        public void TouchDown(Vector2 uv, double timestamp)
+        public void TouchDown(Vector2 uv)
         {
             RequireConnected();
             Interlocked.Exchange(ref touchDownAt, Now);
-            SendTouch("touchStart", uv, timestamp);
+            SendTouch("touchStart", uv);
         }
 
-        public void TouchMove(Vector2 uv, double timestamp)
+        public void TouchMove(Vector2 uv)
         {
             Interlocked.CompareExchange(ref touchMoveAt, Now, double.NaN);
-            SendTouch("touchMove", uv, timestamp);
+            SendTouch("touchMove", uv);
         }
 
-        public void TouchUp(Vector2 uv, double timestamp) => SendTouch("touchEnd", uv, timestamp);
+        public void TouchUp(Vector2 uv) => SendTouch("touchEnd", uv);
 
-        void SendTouch(string type, Vector2 uv, double timestamp)
+        void SendTouch(string type, Vector2 uv)
         {
             RequireConnected();
             Trace?.Invoke($"touch type={type} sent={Seconds(EpochNow)}");
@@ -459,9 +448,6 @@ namespace XRChromeWebview
             if (type != "touchEnd")
                 points.Add(new JObject { ["x"] = uv.x * options.ViewportWidth, ["y"] = (1 - uv.y) * options.ViewportHeight, ["id"] = 0 });
             var e = new JObject { ["type"] = type, ["touchPoints"] = points };
-            // Without a known clock difference Chrome stamps the event itself: a stamp ahead of its clock would stall the page.
-            double difference = Volatile.Read(ref clockDifference);
-            if (!double.IsNaN(difference)) e["timestamp"] = timestamp - difference;
             _ = Observe(page.SendAsync("Input.dispatchTouchEvent", e));
         }
 

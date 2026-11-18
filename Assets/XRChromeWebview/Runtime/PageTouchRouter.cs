@@ -19,7 +19,6 @@ namespace XRChromeWebview
         const int None = -1;
 
         readonly Func<IBrowserBackend> backend;
-        readonly Func<double> clock;
         readonly float scrollDeadzone, scrollPixelsPerSecond;
         readonly HashSet<int> over = new HashSet<int>();
         readonly Dictionary<int, Vector2> lastClaim = new Dictionary<int, Vector2>();
@@ -30,13 +29,11 @@ namespace XRChromeWebview
         const float ClaimDistance = 0.002f;
 
         /// <param name="backend">The connected Backend, or null while there is none; input is dropped then.</param>
-        /// <param name="clock">Seconds since the Unix epoch at the Unity frame, for the touch timestamps.</param>
         /// <param name="scrollDeadzone">Thumbstick radial deadzone.</param>
         /// <param name="scrollPixelsPerSecond">Page pixels per second at full thumbstick deflection.</param>
-        public PageTouchRouter(Func<IBrowserBackend> backend, Func<double> clock, float scrollDeadzone, float scrollPixelsPerSecond)
+        public PageTouchRouter(Func<IBrowserBackend> backend, float scrollDeadzone, float scrollPixelsPerSecond)
         {
             this.backend = backend;
-            this.clock = clock;
             this.scrollDeadzone = scrollDeadzone;
             this.scrollPixelsPerSecond = scrollPixelsPerSecond;
         }
@@ -66,7 +63,7 @@ namespace XRChromeWebview
             touchUv = uv;
             hover = pointer;
             hoverUv = uv;
-            b.TouchDown(uv, clock());
+            b.TouchDown(uv);
             return true;
         }
 
@@ -78,7 +75,7 @@ namespace XRChromeWebview
             if (pointer == owner)
             {
                 touchUv = uv;
-                b.TouchMove(uv, clock());
+                b.TouchMove(uv);
                 return;
             }
             // XRI moves every pointer every frame, also a resting hand: only a pointer that really moved takes the hover over.
@@ -96,7 +93,7 @@ namespace XRChromeWebview
             var b = backend();
             owner = None;
             if (b == null) return true;
-            b.TouchUp(uv, clock());
+            b.TouchUp(uv);
             // XRI released because the ray left the page: the hover has not been cleared yet.
             if (!over.Contains(pointer) && hover == pointer) ClearHover(b);
             return true;

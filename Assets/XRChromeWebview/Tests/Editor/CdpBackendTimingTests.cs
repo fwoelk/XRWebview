@@ -61,7 +61,7 @@ namespace XRChromeWebview.Tests
             var latencies = new List<double>();
             backend.PointerToFrameLatency += latencies.Add;
 
-            backend.TouchDown(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchDown(new Vector2(0.5f, 0.5f));
             Thread.Sleep(60);
             EmitFrame(1);
             server.WaitForCount("Page.screencastFrameAck", 1);
@@ -81,7 +81,7 @@ namespace XRChromeWebview.Tests
             var latencies = new List<double>();
             backend.MoveToFrameLatency += latencies.Add;
 
-            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchMove(new Vector2(0.5f, 0.5f));
             Thread.Sleep(60);
             EmitFrame(1);
             server.WaitForCount("Page.screencastFrameAck", 1);
@@ -102,9 +102,9 @@ namespace XRChromeWebview.Tests
             var latencies = new List<double>();
             backend.MoveToFrameLatency += latencies.Add;
 
-            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchMove(new Vector2(0.5f, 0.5f));
             Thread.Sleep(60);
-            backend.TouchMove(new Vector2(0.5f, 0.6f), 1.1);
+            backend.TouchMove(new Vector2(0.5f, 0.6f));
             EmitFrame(1);
             server.WaitForCount("Page.screencastFrameAck", 1);
             backend.Pump();
@@ -177,7 +177,7 @@ namespace XRChromeWebview.Tests
             backend.Trace += lines.Add;
             double before = EpochNow();
 
-            backend.TouchMove(new Vector2(0.5f, 0.5f), 1.0);
+            backend.TouchMove(new Vector2(0.5f, 0.5f));
 
             Assert.AreEqual(1, lines.Count);
             StringAssert.StartsWith("touch type=touchMove ", lines[0]);
