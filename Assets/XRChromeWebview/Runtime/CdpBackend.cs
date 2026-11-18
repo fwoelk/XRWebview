@@ -16,6 +16,12 @@ namespace XRChromeWebview
         public int ViewportWidth = 1280;
         public int ViewportHeight = 720;
         public int JpegQuality = 70;
+        /// <summary>JPEG quality while a Touch is active: smaller Frames reach the headset sooner, the picture is sharp again after release.</summary>
+        public int TouchJpegQuality = 40;
+        /// <summary>Frame size relative to the Viewport while a Touch is active.</summary>
+        public float TouchScale = 0.75f;
+        /// <summary>How long after the Touch ends the full quality comes back (a fling still scrolls then).</summary>
+        public int TouchRestoreDelayMs = 500;
         /// <summary>Pause between attempts to re-establish a lost connection.</summary>
         public int ReconnectIntervalMs = 3000;
     }
@@ -108,6 +114,11 @@ namespace XRChromeWebview
         public void Pump()
         {
             while (mainThread.TryDequeue(out var action)) action();
+            if (!double.IsNaN(restoreAt) && Now >= restoreAt && connected)
+            {
+                restoreAt = double.NaN;
+                SetScreencastReduced(false);
+            }
             var newest = Interlocked.Exchange(ref newestFrame, null);
             if (newest != null)
             {
@@ -329,18 +340,44 @@ namespace XRChromeWebview
                     ["deviceScaleFactor"] = 1,
                     ["mobile"] = false,
                 }).ConfigureAwait(false);
-                await page.SendAsync("Page.startScreencast", new JObject
-                {
-                    ["format"] = "jpeg",
-                    ["quality"] = options.JpegQuality,
-                    ["everyNthFrame"] = 1,
-                    ["maxWidth"] = options.ViewportWidth,
-                    ["maxHeight"] = options.ViewportHeight,
-                }).ConfigureAwait(false);
+                reduced = false;
+                await page.SendAsync("Page.startScreencast", ScreencastParams(options.JpegQuality, 1f)).ConfigureAwait(false);
                 if (disposed) { page.Dispose(); return; } // disposed while connecting
                 connected = true;
                 SetState(ConnectionState.Connected);
             }
+        }
+
+        JObject ScreencastParams(int quality, float scale) => new JObject
+        {
+            ["format"] = "jpeg",
+            ["quality"] = quality,
+            ["everyNthFrame"] = 1,
+            ["maxWidth"] = Mathf.RoundToInt(options.ViewportWidth * scale),
+            ["maxHeight"] = Mathf.RoundToInt(options.ViewportHeight * scale),
+        };
+
+        // Main thread only. Chrome applies new screencast settings when the screencast is started again.
+        volatile bool reduced;
+        double restoreAt = double.NaN;
+
+        void SetScreencastReduced(bool reduce)
+        {
+            if (reduced == reduce) return;
+            reduced = reduce;
+            var p = reduce ? ScreencastParams(options.TouchJpegQuality, options.TouchScale) : ScreencastParams(options.JpegQuality, 1f);
+            _ = RestartScreencastAsync(page, p);
+        }
+
+        // Chrome refuses Page.startScreencast while one is active ("Screencast is already active"), so it is stopped first.
+        async Task RestartScreencastAsync(CdpClient client, JObject startParams)
+        {
+            try
+            {
+                await client.SendAsync("Page.stopScreencast").ConfigureAwait(false);
+                await client.SendAsync("Page.startScreencast", startParams).ConfigureAwait(false);
+            }
+            catch (Exception e) { ReportFailure(e); }
         }
 
         async Task<JObject> FirstPage(HttpClient http) =>
@@ -406,6 +443,9 @@ namespace XRChromeWebview
         // Touch emulation stays off (ADR 0003): raw touch events scroll, tap and fling without changing what the page reports about itself.
         public void TouchDown(Vector2 uv, double timestamp)
         {
+            RequireConnected();
+            restoreAt = double.NaN;
+            SetScreencastReduced(true);
             Interlocked.Exchange(ref touchDownAt, Now);
             SendTouch("touchStart", uv, timestamp);
         }
@@ -416,7 +456,11 @@ namespace XRChromeWebview
             SendTouch("touchMove", uv, timestamp);
         }
 
-        public void TouchUp(Vector2 uv, double timestamp) => SendTouch("touchEnd", uv, timestamp);
+        public void TouchUp(Vector2 uv, double timestamp)
+        {
+            SendTouch("touchEnd", uv, timestamp);
+            restoreAt = Now + options.TouchRestoreDelayMs / 1000.0;
+        }
 
         void SendTouch(string type, Vector2 uv, double timestamp)
         {

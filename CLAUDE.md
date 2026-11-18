@@ -21,7 +21,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 
 ## Unity environment
 
-- Unity `6000.6.8f1` (`/Applications/Unity/Hub/Editor/6000.6.8f1`), URP, Android target, IL2CPP + ARM64, Vulkan, OpenXR with the Meta Quest feature group, Run In Background.
+- Unity `6000.6.9f1` (`/Applications/Unity/Hub/Editor/6000.6.9f1`), URP, Android target, IL2CPP + ARM64, Vulkan, OpenXR with the Meta Quest feature group, Run In Background.
 - Packages that worked together: XR Interaction Toolkit 3.7.0, OpenXR 1.19.0, XR Hands 1.10.0, Input System 1.20.1, TextMeshPro.
 - Scripting defines (Android and Standalone): `USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS`.
 - Register XR loader settings in preloaded assets, or the headset build misbehaves.
@@ -38,7 +38,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - `build run` ignores the Editor's Development Build flag and builds a release player unless you pass `--options '["Development"]'` (a JSON array). The Overlay and `DEBUG` code exist only in a development build, so use this option for headset measurements.
 - `build run` needs the Editor open. Batch-mode builds need it closed and an `--execute-method` entry point.
 - The Editor drops the XR General Settings and OpenXR entries from `preloadedAssets` in `ProjectSettings/ProjectSettings.asset` when it quits: run `git restore ProjectSettings/ProjectSettings.asset` afterwards (the committed version is correct).
-- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `scripts/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
+- Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.9f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `scripts/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 

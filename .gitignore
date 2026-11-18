@@ -31,3 +31,4 @@ crashlytics-build.properties
 
 # Unity temporary files
 .utmp/
+overlay*.log

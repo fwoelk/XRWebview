@@ -14,6 +14,10 @@ namespace XRChromeWebview.Tests
         const string Page = @"<!doctype html><html><body style='margin:0;height:5000px'>
 <a href='https://example.com/top' style='position:absolute;left:100px;top:100px;width:200px;height:50px;display:block'>top</a>
 <a href='https://example.com/far' style='position:absolute;left:100px;top:700px;width:200px;height:50px;display:block'>far</a>
+</body></html>";
+
+        // The scroll position shows up as the page title.
+        const string DragPage = @"<!doctype html><html><body style='margin:0;height:5000px'>
 <script>onscroll=function(){document.title='y'+Math.round(scrollY)}</script>
 </body></html>";
 
@@ -74,6 +78,9 @@ namespace XRChromeWebview.Tests
             const float x = 600f, startY = 650f;
             Vector2 Uv(float y) => new Vector2(x / 1280f, 1f - y / 720f);
 
+            loaded = false;
+            backend.Navigate("data:text/html," + Uri.EscapeDataString(DragPage));
+            WaitPumped(() => loaded);
             backend.TouchDown(Uv(startY), Timestamp());
             for (float moved = stepPixels; moved <= dragPixels; moved += stepPixels)
             {
