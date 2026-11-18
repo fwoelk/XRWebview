@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Globalization;
+using System.Linq;
 
 namespace XRChromeWebview
 {
@@ -10,17 +10,32 @@ namespace XRChromeWebview
         public const int DecodeWindow = 30;
         public const int MoveWindow = 300;
 
-        readonly Queue<double> decodes = new Queue<double>();
+        // Average of the last DecodeWindow values.
+        sealed class RollingMean
+        {
+            readonly Queue<double> values = new Queue<double>();
+            double sum;
+
+            public double Mean => values.Count == 0 ? double.NaN : sum / values.Count;
+
+            public void Add(double value)
+            {
+                values.Enqueue(value);
+                sum += value;
+                if (values.Count > DecodeWindow) sum -= values.Dequeue();
+            }
+        }
+
+        readonly RollingMean decodes = new RollingMean();
+        readonly RollingMean acks = new RollingMean();
         readonly Queue<double> frameTimes = new Queue<double>();
         readonly Queue<double> moves = new Queue<double>();
-        readonly Queue<double> acks = new Queue<double>();
-        double decodeSum, ackSum;
 
         public double LastLatencyMs { get; private set; } = double.NaN;
 
-        public double DecodeMsAverage => decodes.Count == 0 ? double.NaN : decodeSum / decodes.Count;
+        public double DecodeMsAverage => decodes.Mean;
 
-        public double AckMsAverage => acks.Count == 0 ? double.NaN : ackSum / acks.Count;
+        public double AckMsAverage => acks.Mean;
 
         /// <summary>95th percentile (nearest rank) of the last <see cref="MoveWindow"/> touch-move-to-frame latencies.</summary>
         public double MoveLatencyP95Ms
@@ -36,9 +51,7 @@ namespace XRChromeWebview
         public void AddFrame(double atSeconds, double decodeMs)
         {
             frameTimes.Enqueue(atSeconds);
-            decodes.Enqueue(decodeMs);
-            decodeSum += decodeMs;
-            if (decodes.Count > DecodeWindow) decodeSum -= decodes.Dequeue();
+            decodes.Add(decodeMs);
         }
 
         public void AddLatency(double ms) => LastLatencyMs = ms;
@@ -49,12 +62,7 @@ namespace XRChromeWebview
             if (moves.Count > MoveWindow) moves.Dequeue();
         }
 
-        public void AddAck(double ms)
-        {
-            acks.Enqueue(ms);
-            ackSum += ms;
-            if (acks.Count > DecodeWindow) ackSum -= acks.Dequeue();
-        }
+        public void AddAck(double ms) => acks.Add(ms);
 
         public double Fps(double nowSeconds)
         {
@@ -64,12 +72,10 @@ namespace XRChromeWebview
 
         public string Format(double nowSeconds)
         {
-            var c = CultureInfo.InvariantCulture;
-            string decode = double.IsNaN(DecodeMsAverage) ? "-" : DecodeMsAverage.ToString("F1", c);
-            string latency = double.IsNaN(LastLatencyMs) ? "-" : LastLatencyMs.ToString("F0", c);
-            string moveP95 = double.IsNaN(MoveLatencyP95Ms) ? "-" : MoveLatencyP95Ms.ToString("F0", c);
-            string ack = double.IsNaN(AckMsAverage) ? "-" : AckMsAverage.ToString("F0", c);
-            return $"decode {decode} ms | {Fps(nowSeconds).ToString("F0", c)} fps | click-to-frame {latency} ms | move-to-frame p95 {moveP95} ms | ack {ack} ms";
+            return $"decode {Ms(DecodeMsAverage, "F1")} ms | {Fps(nowSeconds).ToString("F0", CultureInfo.InvariantCulture)} fps | click-to-frame {Ms(LastLatencyMs, "F0")} ms | " +
+                   $"move-to-frame p95 {Ms(MoveLatencyP95Ms, "F0")} ms | ack {Ms(AckMsAverage, "F0")} ms";
         }
+
+        static string Ms(double value, string format) => double.IsNaN(value) ? "-" : value.ToString(format, CultureInfo.InvariantCulture);
     }
 }

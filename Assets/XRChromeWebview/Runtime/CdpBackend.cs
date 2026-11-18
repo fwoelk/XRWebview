@@ -71,7 +71,8 @@ namespace XRChromeWebview
         /// </summary>
         public event Action<string> Trace;
 
-        static double EpochNow => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        /// <summary>Wall-clock seconds since the Unix epoch: the clock of the <see cref="Trace"/> lines.</summary>
+        public static double EpochNow => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 
         static string Seconds(double v) => v.ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
 

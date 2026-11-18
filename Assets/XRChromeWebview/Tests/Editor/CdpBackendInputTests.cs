@@ -78,11 +78,7 @@ namespace XRChromeWebview.Tests
         [Test]
         public void TouchEvents_CarryNoTimestamp_EvenAfterFramesWithCaptureTimes()
         {
-            var t = new Texture2D(8, 8);
-            string jpeg;
-            try { jpeg = Convert.ToBase64String(t.EncodeToJPG()); }
-            finally { UnityEngine.Object.DestroyImmediate(t); }
-            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = jpeg, ["metadata"] = new JObject { ["timestamp"] = 1700000000.0 }, ["sessionId"] = 1 });
+            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = FakeCdpServer.Jpeg(8, 8), ["metadata"] = new JObject { ["timestamp"] = 1700000000.0 }, ["sessionId"] = 1 });
             server.WaitForCount("Page.screencastFrameAck", 1);
 
             backend.TouchDown(new Vector2(0.5f, 0.5f));

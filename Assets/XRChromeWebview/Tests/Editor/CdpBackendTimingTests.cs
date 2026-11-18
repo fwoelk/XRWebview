@@ -28,15 +28,8 @@ namespace XRChromeWebview.Tests
             server?.Dispose();
         }
 
-        static string Jpeg(int w, int h)
-        {
-            var t = new Texture2D(w, h);
-            try { return Convert.ToBase64String(t.EncodeToJPG()); }
-            finally { UnityEngine.Object.DestroyImmediate(t); }
-        }
-
         void EmitFrame(int sessionId) =>
-            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = Jpeg(32, 16), ["metadata"] = new JObject(), ["sessionId"] = sessionId });
+            server.EmitEvent("Page.screencastFrame", new JObject { ["data"] = FakeCdpServer.Jpeg(32, 16), ["metadata"] = new JObject(), ["sessionId"] = sessionId });
 
         [Test]
         public void DecodedFrame_ReportsReceiveAndDecodeTiming_OncePerPump()
@@ -134,11 +127,11 @@ namespace XRChromeWebview.Tests
         {
             var lines = new List<string>();
             backend.Trace += lines.Add;
-            double before = EpochNow();
+            double before = CdpBackend.EpochNow;
 
             server.EmitEvent("Page.screencastFrame", new JObject
             {
-                ["data"] = Jpeg(32, 16),
+                ["data"] = FakeCdpServer.Jpeg(32, 16),
                 ["metadata"] = new JObject { ["timestamp"] = 1700000000.5, ["scrollOffsetY"] = 250.25 },
                 ["sessionId"] = 1,
             });
@@ -152,7 +145,7 @@ namespace XRChromeWebview.Tests
             StringAssert.Contains(" chrome=1700000000.500000 ", lines[0]);
             StringAssert.Contains(" scrollY=250.25", lines[0]);
             Assert.Greater(Field(lines[0], "bytes"), 0.0);
-            Assert.That(Field(lines[0], "recv"), Is.InRange(before, EpochNow()));
+            Assert.That(Field(lines[0], "recv"), Is.InRange(before, CdpBackend.EpochNow));
         }
 
         [Test]
@@ -175,16 +168,14 @@ namespace XRChromeWebview.Tests
         {
             var lines = new List<string>();
             backend.Trace += lines.Add;
-            double before = EpochNow();
+            double before = CdpBackend.EpochNow;
 
             backend.TouchMove(new Vector2(0.5f, 0.5f));
 
             Assert.AreEqual(1, lines.Count);
             StringAssert.StartsWith("touch type=touchMove ", lines[0]);
-            Assert.That(Field(lines[0], "sent"), Is.InRange(before, EpochNow()));
+            Assert.That(Field(lines[0], "sent"), Is.InRange(before, CdpBackend.EpochNow));
         }
-
-        static double EpochNow() => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
 
         static double Field(string line, string name)
         {

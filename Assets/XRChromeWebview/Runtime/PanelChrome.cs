@@ -79,9 +79,27 @@ namespace XRChromeWebview
         void SetStatsSource(CdpBackend source)
         {
             if (source == statsSource) return;
-            if (statsSource != null) { statsSource.FrameDecoded -= OnFrameDecoded; statsSource.PointerToFrameLatency -= stats.AddLatency; statsSource.MoveToFrameLatency -= stats.AddMoveLatency; statsSource.FrameAcked -= stats.AddAck; statsSource.Trace -= OnTrace; }
+            if (statsSource != null) UnwireStats(statsSource);
             statsSource = source;
-            if (statsSource != null) { statsSource.FrameDecoded += OnFrameDecoded; statsSource.PointerToFrameLatency += stats.AddLatency; statsSource.MoveToFrameLatency += stats.AddMoveLatency; statsSource.FrameAcked += stats.AddAck; if (Debug.isDebugBuild && !Application.isEditor) statsSource.Trace += OnTrace; }
+            if (statsSource != null) WireStats(statsSource);
+        }
+
+        void WireStats(CdpBackend source)
+        {
+            source.FrameDecoded += OnFrameDecoded;
+            source.PointerToFrameLatency += stats.AddLatency;
+            source.MoveToFrameLatency += stats.AddMoveLatency;
+            source.FrameAcked += stats.AddAck;
+            if (Debug.isDebugBuild && !Application.isEditor) source.Trace += OnTrace;
+        }
+
+        void UnwireStats(CdpBackend source)
+        {
+            source.FrameDecoded -= OnFrameDecoded;
+            source.PointerToFrameLatency -= stats.AddLatency;
+            source.MoveToFrameLatency -= stats.AddMoveLatency;
+            source.FrameAcked -= stats.AddAck;
+            source.Trace -= OnTrace;
         }
 
         // Device development builds only: one log line per Frame and Touch event, for scripts/capture-overlay-log.sh.
