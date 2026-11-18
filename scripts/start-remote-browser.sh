@@ -13,7 +13,7 @@ CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 CHECK_SECONDS="${CHECK_SECONDS:-3}"
 # Same adb as the Editor that builds the app: an adb of another version restarts the
 # adb server, which drops the bridge.
-ADB="${ADB:-/Applications/Unity/Hub/Editor/6000.6.9f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb}"
+ADB="${ADB:-/Applications/Unity/Hub/Editor/6000.6.8f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb}"
 
 [ -x "$CHROME" ] || { echo "Chrome not found: $CHROME" >&2; exit 1; }
 [ -x "$ADB" ] || { echo "adb not found: $ADB" >&2; exit 1; }

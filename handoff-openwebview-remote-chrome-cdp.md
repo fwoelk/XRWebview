@@ -7,7 +7,7 @@ Build a new, self-contained system that shows a real Chrome window, running on t
 The user's earlier project, `/Users/felix/HAW-Repos/Unity/OpenWebView-Unity/OpenWebView`, already runs on this Quest and is a useful reference for settings that worked. Do not import its package or scripts. The new system should be able to live in a fresh Unity project (ask the user whether to create a new project or a new folder/scene in a repo of their choice).
 
 Facts that carry over:
-- **Unity 6000.6.9f1** at `/Applications/Unity/Hub/Editor/6000.6.9f1`, URP, Android target, **IL2CPP**, **Vulkan**, Quest 3S/3 hardware.
+- **Unity 6000.6.8f1** at `/Applications/Unity/Hub/Editor/6000.6.8f1`, URP, Android target, **IL2CPP**, **Vulkan**, Quest 3S/3 hardware.
 - Package set that worked together: XR Interaction Toolkit 3.7.0, OpenXR 1.19.0, XR Hands 1.10.0, Input System 1.20.1, TextMeshPro (via ugui 2.5.0).
 - Needed project settings: Android IL2CPP + ARM64, Vulkan, OpenXR loader with the Meta Quest feature group, Run In Background, and scripting defines `USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS` (Android and Standalone). Register XR loader settings in preloaded assets, or the headset build misbehaves.
 - XRI sample assets that were useful: Starter Assets (XR Origin rig), **Spatial Keyboard** (`GlobalNonNativeKeyboard`, `XRKeyboardDisplay.onTextSubmitted` is a `UnityEvent<string>`; the `\sym` key switches to the layout containing "."), **XR Interaction Simulator** for Editor-only controller simulation. Tag simulator objects `EditorOnly` so they are stripped from device builds (otherwise they show on the headset). No gravity or floor on the rig.
