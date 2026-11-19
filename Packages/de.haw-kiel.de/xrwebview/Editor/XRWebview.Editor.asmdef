@@ -1,0 +1,19 @@
+{
+    "name": "XRWebview.Editor",
+    "rootNamespace": "XRWebview.Editor",
+    "references": [
+        "XRWebview.Cdp",
+        "XRWebview"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

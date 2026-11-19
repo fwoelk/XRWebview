@@ -253,6 +253,16 @@
       },
       "url": "https://packages.unity.com"
     },
+    "de.haw-kiel.de.xrwebview": {
+      "version": "file:de.haw-kiel.de/xrwebview",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.xr.interaction.toolkit": "3.7.0",
+        "com.unity.inputsystem": "1.20.1",
+        "com.unity.nuget.newtonsoft-json": "3.2.2"
+      }
+    },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",
       "depth": 0,
