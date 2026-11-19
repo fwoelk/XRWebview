@@ -23,6 +23,7 @@ namespace XRWebview.Tests
         public event Action<HoverTarget> HoverTargetChanged;
         public event Action<bool> EditableFocusChanged;
 
+        public void SetViewport(int width, int height) => Calls.Add($"viewport {width}x{height}");
         public void Navigate(string url) { }
         public void Reload() => Calls.Add("reload");
         public void Back() => Calls.Add("back");

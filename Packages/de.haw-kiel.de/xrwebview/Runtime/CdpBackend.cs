@@ -87,10 +87,15 @@ namespace XRWebview
         {
             this.endpoint = endpoint.TrimEnd('/');
             this.options = options ?? new BackendOptions();
+            viewportWidth = this.options.ViewportWidth;
+            viewportHeight = this.options.ViewportHeight;
             Texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         }
 
         readonly BackendOptions options;
+        // The requested Viewport: the single source of truth, re-applied on every (re)connect.
+        volatile int viewportWidth, viewportHeight;
+        readonly SemaphoreSlim viewportLock = new SemaphoreSlim(1, 1);
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
         sealed class PendingFrame { public byte[] Data; public double ReceivedAt; public double MovedAt = double.NaN; public int Seq; }
         PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
@@ -344,25 +349,58 @@ namespace XRWebview
                 var frameTree = await page.SendAsync("Page.getFrameTree").ConfigureAwait(false);
                 mainFrameId = (string)frameTree["frameTree"]?["frame"]?["id"];
                 await page.SendAsync("Target.setDiscoverTargets", new JObject { ["discover"] = true }).ConfigureAwait(false);
-                await page.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
-                {
-                    ["width"] = options.ViewportWidth,
-                    ["height"] = options.ViewportHeight,
-                    ["deviceScaleFactor"] = 1,
-                    ["mobile"] = false,
-                }).ConfigureAwait(false);
-                await page.SendAsync("Page.startScreencast", new JObject
-                {
-                    ["format"] = "jpeg",
-                    ["quality"] = options.JpegQuality,
-                    ["everyNthFrame"] = 1,
-                    ["maxWidth"] = options.ViewportWidth,
-                    ["maxHeight"] = options.ViewportHeight,
-                }).ConfigureAwait(false);
+                await ApplyViewportAsync(page, restartScreencast: false).ConfigureAwait(false);
                 if (disposed) { page.Dispose(); return; } // disposed while connecting
                 connected = true;
                 SetState(ConnectionState.Connected);
             }
+        }
+
+        /// <summary>
+        /// Requests a new Viewport: Chrome lays the page out at this size and the screencast restarts at it (the Frames, and the Texture
+        /// they are decoded into, follow). While not connected the size is applied on the next (re)connect.
+        /// </summary>
+        public void SetViewport(int width, int height)
+        {
+            if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "The Viewport must be at least 1x1.");
+            viewportWidth = width;
+            viewportHeight = height;
+            var client = page;
+            if (connected && client != null) _ = Observe(ApplyViewportAsync(client, restartScreencast: true));
+        }
+
+        // Sends the requested Viewport; repeats while it changed meanwhile. The screencast (re)starts at the applied size.
+        async Task<JObject> ApplyViewportAsync(CdpClient client, bool restartScreencast)
+        {
+            await viewportLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                int w, h;
+                do
+                {
+                    w = viewportWidth;
+                    h = viewportHeight;
+                    await client.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
+                    {
+                        ["width"] = w,
+                        ["height"] = h,
+                        ["deviceScaleFactor"] = 1,
+                        ["mobile"] = false,
+                    }).ConfigureAwait(false);
+                    if (restartScreencast) await client.SendAsync("Page.stopScreencast").ConfigureAwait(false);
+                    await client.SendAsync("Page.startScreencast", new JObject
+                    {
+                        ["format"] = "jpeg",
+                        ["quality"] = options.JpegQuality,
+                        ["everyNthFrame"] = 1,
+                        ["maxWidth"] = w,
+                        ["maxHeight"] = h,
+                    }).ConfigureAwait(false);
+                    restartScreencast = true;
+                } while (w != viewportWidth || h != viewportHeight);
+                return new JObject();
+            }
+            finally { viewportLock.Release(); }
         }
 
         async Task<JObject> FirstPage(HttpClient http) =>
@@ -412,8 +450,8 @@ namespace XRWebview
         JObject MouseEvent(string type, Vector2 uv) => new JObject
         {
             ["type"] = type,
-            ["x"] = uv.x * options.ViewportWidth,
-            ["y"] = (1 - uv.y) * options.ViewportHeight,
+            ["x"] = uv.x * viewportWidth,
+            ["y"] = (1 - uv.y) * viewportHeight,
         };
 
         public void PointerMove(Vector2 uv)
@@ -447,7 +485,7 @@ namespace XRWebview
             Trace?.Invoke($"touch type={type} sent={Seconds(EpochNow)}");
             var points = new JArray();
             if (type != "touchEnd")
-                points.Add(new JObject { ["x"] = uv.x * options.ViewportWidth, ["y"] = (1 - uv.y) * options.ViewportHeight, ["id"] = 0 });
+                points.Add(new JObject { ["x"] = uv.x * viewportWidth, ["y"] = (1 - uv.y) * viewportHeight, ["id"] = 0 });
             var e = new JObject { ["type"] = type, ["touchPoints"] = points };
             _ = Observe(page.SendAsync("Input.dispatchTouchEvent", e));
         }

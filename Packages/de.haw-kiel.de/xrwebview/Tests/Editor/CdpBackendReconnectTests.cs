@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
@@ -175,6 +176,72 @@ namespace XRWebview.Tests
 
             WaitPumped(() => states.Count >= 2);
             Assert.IsFalse(backend.IsLoading);
+        }
+
+        [Test]
+        public void SetViewport_SendsNewMetricsAndRestartsTheScreencast()
+        {
+            Connect();
+            server.WaitForCount("Page.startScreencast", 1);
+
+            backend.SetViewport(1600, 900);
+
+            server.WaitForCount("Emulation.setDeviceMetricsOverride", 2);
+            server.WaitForCount("Page.startScreencast", 2);
+            var vp = server.MessagesOf("Emulation.setDeviceMetricsOverride")[1].Params;
+            Assert.AreEqual(1600, (int)vp["width"]);
+            Assert.AreEqual(900, (int)vp["height"]);
+            var sc = server.MessagesOf("Page.startScreencast")[1].Params;
+            Assert.AreEqual(1600, (int)sc["maxWidth"]);
+            Assert.AreEqual(900, (int)sc["maxHeight"]);
+            var methods = server.Messages.Select(m => m.Method).ToList();
+            int stop = methods.LastIndexOf("Page.stopScreencast");
+            Assert.Greater(stop, methods.IndexOf("Page.startScreencast"), "the running screencast is stopped first");
+            Assert.Less(stop, methods.LastIndexOf("Page.startScreencast"));
+        }
+
+        [Test]
+        public void SetViewport_MapsPointerPositionsToTheNewSize()
+        {
+            Connect();
+
+            backend.SetViewport(1000, 500);
+            backend.PointerMove(new UnityEngine.Vector2(0.5f, 0.5f));
+
+            var move = server.WaitForMessage("Input.dispatchMouseEvent");
+            Assert.AreEqual(500, (double)move.Params["x"], 1e-6);
+            Assert.AreEqual(250, (double)move.Params["y"], 1e-6);
+        }
+
+        [Test]
+        public void Reconnect_ReappliesTheLastRequestedViewport()
+        {
+            Connect();
+            backend.SetViewport(1600, 900);
+            server.WaitForCount("Page.startScreencast", 2);
+
+            server.DropConnections();
+            WaitPumped(() => states.Count >= 3);
+
+            var metrics = server.MessagesOf("Emulation.setDeviceMetricsOverride");
+            Assert.AreEqual(1600, (int)metrics[metrics.Count - 1].Params["width"]);
+            Assert.AreEqual(900, (int)metrics[metrics.Count - 1].Params["height"]);
+            var casts = server.MessagesOf("Page.startScreencast");
+            Assert.AreEqual(1600, (int)casts[casts.Count - 1].Params["maxWidth"]);
+        }
+
+        [Test]
+        public void SetViewport_WhileLost_IsAppliedOnReconnect()
+        {
+            Connect();
+            server.DropConnections();
+            WaitPumped(() => states.Count >= 2);
+
+            backend.SetViewport(800, 450);
+            WaitPumped(() => states.Count >= 3);
+
+            var metrics = server.MessagesOf("Emulation.setDeviceMetricsOverride");
+            Assert.AreEqual(800, (int)metrics[metrics.Count - 1].Params["width"]);
         }
     }
 }
