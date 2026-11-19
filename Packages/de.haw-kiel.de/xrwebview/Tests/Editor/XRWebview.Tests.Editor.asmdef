@@ -6,7 +6,9 @@
         "UnityEditor.TestRunner",
         "XRWebview.Cdp",
         "XRWebview",
-        "XRWebview.Editor"
+        "XRWebview.Editor",
+        "Unity.XR.Interaction.Toolkit",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"
