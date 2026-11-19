@@ -63,16 +63,13 @@ namespace XRWebview
         internal string Message { get; private set; }
 
         /// <summary>The page's size in meters (the Viewport at 720 pixels per meter), centered on this object.</summary>
-        internal Vector2 PageSize => PanelGeometry.SizeMeters(new Vector2Int(viewportWidth, viewportHeight));
+        internal Vector2 PageSize => PanelGeometry.SizeMeters(Viewport);
 
         /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
         internal Vector3 PageToLocal(Vector2 uv, float z = 0f) => new Vector3((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, z);
 
         /// <summary>World position of a point on the page given in Panel texture coordinates (may lie outside 0..1).</summary>
         internal Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint(PageToLocal(uv));
-
-        /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
-        internal Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
 
         /// <summary>The Backend if it exists and is connected.</summary>
         internal bool TryGetConnectedBackend(out IBrowserBackend connected)
@@ -108,12 +105,7 @@ namespace XRWebview
         public void SetSize(float heightMeters)
         {
             float aspect = (float)viewportWidth / viewportHeight;
-            SetViewportMeters(new Vector2(heightMeters * aspect, heightMeters));
-        }
-
-        void SetViewportMeters(Vector2 sizeMeters)
-        {
-            var v = PanelGeometry.ViewportFor(sizeMeters, minViewport, maxViewport);
+            var v = PanelGeometry.ViewportFor(new Vector2(heightMeters * aspect, heightMeters), minViewport, maxViewport);
             SetViewport(v.x, v.y);
         }
 

@@ -4,13 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Code exists. The Panel lives in the embedded UPM package `Packages/de.haw-kiel.de/xrwebview` (name `de.haw-kiel.de.xrwebview`, namespaces and asmdefs `XRWebview*`); only the demo scene is under `Assets/`. Milestone 1 (Panel in the Editor against an Editor-launched Chrome) and the Quest milestone (Panel on Meta Quest 3, spec #10) are done: XR setup, the start script `Packages/de.haw-kiel.de/xrwebview/Scripts~/start-remote-browser.sh`, the Panel connecting on the headset, controller ray input (as touch events, #30), Spatial Keyboard, Toolbar, Status Bar and the development-build Overlay. `ClientWebSocket` works under IL2CPP on the Quest (#13). JPEG decode on the Quest CPU is borderline, about 10 ms per Frame (#17). Open gaps against the #30 decisions are in #37. `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
+Code exists. The Panel lives in the embedded UPM package `Packages/de.haw-kiel.de/xrwebview` (name `de.haw-kiel.de.xrwebview`, namespaces and asmdefs `XRWebview*`); `Assets/` holds the demo scene, its settings and the imported Spatial Keyboard sample. Milestone 1 (Panel in the Editor against an Editor-launched Chrome) and the Quest milestone (Panel on Meta Quest 3, spec #10) are done: XR setup, the start script `Packages/de.haw-kiel.de/xrwebview/Scripts~/start-remote-browser.sh`, the Panel connecting on the headset, controller ray input (as touch events, #30), Spatial Keyboard, Toolbar, Status Bar and the development-build Overlay. `ClientWebSocket` works under IL2CPP on the Quest (#13). JPEG decode on the Quest CPU is borderline, about 10 ms per Frame (#17). Open gaps against the #30 decisions are in #37. `handoff-openwebview-remote-chrome-cdp.md` is the original design (architecture, connectivity options, risks, open questions).
 
 ## Goal
 
 Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome DevTools Protocol (CDP) into a world-space panel on a Meta Quest 3. It is steered by controllers or touch. The same panel must also work in Unity Editor play mode on macOS. This is a new build and must not depend on the earlier OpenWebView package (Android WebView / AHardwareBuffer).
 
-## Architecture (planned)
+## Architecture
+
+- Public API: only `BrowserPanel` (`Navigate`, `SetSize`, `TitleChanged`, `UrlChanged`, `StateChanged`); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
+- Menu command `Tools > XR Webview > Set Up Scene` (`PanelSceneSetup`) adds the EventSystem, XR UI Toolkit Manager and Panel Input Configuration.
+- The Spatial Keyboard is a package Sample (`Samples~/Keyboard`), imported into `Assets/Samples/XR Webview/0.1.0`.
+- `Packages/manifest.json` references the package as `file:de.haw-kiel.de/xrwebview`: Unity treats only direct children of `Packages/` as embedded.
 
 - `CdpClient`: `ClientWebSocket` wrapper (id/response matching, event dispatch). No UnityEngine dependency, so it can be tested in an edit-mode test assembly. Uses `com.unity.nuget.newtonsoft-json`, not `JsonUtility`.
 - `RemoteBrowserSession`: `Page.startScreencast` frames are decoded to a `Texture2D`. Every `Page.screencastFrame` must be answered with `Page.screencastFrameAck` (using the frame's `sessionId`), or Chrome stops sending frames.
@@ -39,6 +44,8 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - `build run` needs the Editor open. Batch-mode builds need it closed and an `--execute-method` entry point.
 - The Editor drops the XR General Settings and OpenXR entries from `preloadedAssets` in `ProjectSettings/ProjectSettings.asset` when it quits: run `git restore ProjectSettings/ProjectSettings.asset` afterwards (the committed version is correct).
 - Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.9f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `Packages/de.haw-kiel.de/xrwebview/Scripts~/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
+- Headless tests (no Editor window): `Unity -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform EditMode|PlayMode -testResults f -logFile f`. Tests are in `Packages/de.haw-kiel.de/xrwebview/Tests/Editor|PlayMode`; the script test is `Scripts~/test-start-remote-browser.sh`.
+- Flaky real-Chrome tests: `ScrollRealChromeTests.WheelScroll_MovesThePageUnderTheStillPointer`, `PanelRayInputTests.Panel_TakesRayInputOnceAsTouch`, sometimes `HoverReportRealChromeTests`.
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 
