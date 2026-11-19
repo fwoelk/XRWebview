@@ -32,7 +32,6 @@ namespace XRWebview
         {
             get
             {
-                if (instance == null) instance = FindAnyObjectByType<FeedbackOutput>();
                 if (instance == null) instance = new GameObject("FeedbackOutput").AddComponent<FeedbackOutput>();
                 return instance;
             }

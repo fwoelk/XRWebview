@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,10 +13,10 @@ namespace XRWebview
     public sealed class BrowserPanel : MonoBehaviour
     {
         /// <summary>Editor-only seam: when <see cref="endpoint"/> is empty, supplies an endpoint (the Editor assembly launches Chrome here).</summary>
-        public static Func<string> EndpointProvider;
+        internal static Func<string> EndpointProvider;
 
         /// <summary>Editor-only seam: set while play mode is ending, so the expected loss of the Remote Browser is not reported as an error.</summary>
-        public static bool ShuttingDown;
+        internal static bool ShuttingDown;
 
         [Tooltip("HTTP debug endpoint of the Remote Browser. On a device this is reached through `adb reverse` (Scripts~/start-remote-browser.sh in the package).")]
         [SerializeField] string endpoint = "http://127.0.0.1:9222";
@@ -36,46 +36,46 @@ namespace XRWebview
 
         CdpBackend backend;
 
-        public IBrowserBackend Backend => backend;
+        internal IBrowserBackend Backend => backend;
 
         /// <summary>Material for the shapes drawn on the Panel (Reticle).</summary>
-        public Material ShapeMaterial => shapeMaterial;
+        internal Material ShapeMaterial => shapeMaterial;
 
         /// <summary>Raised after each Frame is decoded into the Backend's texture.</summary>
-        public event Action FrameDecoded;
+        internal event Action FrameDecoded;
 
         /// <summary>What the page reports under the Pointer.</summary>
-        public HoverTarget Hover { get; private set; }
+        internal HoverTarget Hover { get; private set; }
 
         /// <summary>The page reports a text field gaining (true) or losing (false) focus. Survives Backend recreation.</summary>
-        public event Action<bool> EditableFocusChanged;
+        internal event Action<bool> EditableFocusChanged;
 
         /// <summary>The user pressed on the page (not the Toolbar); raised by the <see cref="PageView"/>.</summary>
-        public event Action PagePressed;
+        internal event Action PagePressed;
 
-        public void NotifyPagePressed() => PagePressed?.Invoke();
+        internal void NotifyPagePressed() => PagePressed?.Invoke();
 
         /// <summary>Set by the pointing input each frame: is the Pointer on the Panel, and what is it doing.</summary>
-        public bool PointerOver { get; set; }
-        public PointerState PointerState { get; set; }
+        internal bool PointerOver { get; set; }
+        internal PointerState PointerState { get; set; }
 
         /// <summary>The error shown over the page, or null.</summary>
-        public string Message { get; private set; }
+        internal string Message { get; private set; }
 
         /// <summary>The page's size in meters (the Viewport at 720 pixels per meter), centered on this object.</summary>
-        public Vector2 PageSize => PanelGeometry.SizeMeters(new Vector2Int(viewportWidth, viewportHeight));
+        internal Vector2 PageSize => PanelGeometry.SizeMeters(new Vector2Int(viewportWidth, viewportHeight));
 
         /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
-        public Vector3 PageToLocal(Vector2 uv, float z = 0f) => new Vector3((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, z);
+        internal Vector3 PageToLocal(Vector2 uv, float z = 0f) => new Vector3((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, z);
 
         /// <summary>World position of a point on the page given in Panel texture coordinates (may lie outside 0..1).</summary>
-        public Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint(PageToLocal(uv));
+        internal Vector3 PageToWorld(Vector2 uv) => transform.TransformPoint(PageToLocal(uv));
 
         /// <summary>Page size in pixels; one Panel texture coordinate unit spans this many pixels.</summary>
-        public Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
+        internal Vector2 ViewportSize => new Vector2(viewportWidth, viewportHeight);
 
         /// <summary>The Backend if it exists and is connected.</summary>
-        public bool TryGetConnectedBackend(out IBrowserBackend connected)
+        internal bool TryGetConnectedBackend(out IBrowserBackend connected)
         {
             connected = backend is { IsConnected: true } ? backend : null;
             return connected != null;
@@ -87,19 +87,54 @@ namespace XRWebview
         bool layoutDirty;
 
         /// <summary>The Viewport in page pixels currently requested.</summary>
-        public Vector2Int Viewport => new Vector2Int(viewportWidth, viewportHeight);
+        internal Vector2Int Viewport => new Vector2Int(viewportWidth, viewportHeight);
 
         /// <summary>
         /// Switches to another Viewport (clamped to the allowed range) while running: Chrome re-lays out the page, the screencast restarts
         /// and the Panel grows or shrinks at 720 pixels per meter with its top-left corner staying in place.
         /// </summary>
-        public void SetViewport(int width, int height)
+        internal void SetViewport(int width, int height)
         {
             var clamped = new Vector2Int(Mathf.Clamp(width, minViewport.x, maxViewport.x), Mathf.Clamp(height, minViewport.y, maxViewport.y));
             viewportWidth = clamped.x;
             viewportHeight = clamped.y;
             ApplyViewport();
         }
+
+        /// <summary>
+        /// Sets the Panel's height in meters; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
+        /// Viewport's current aspect ratio, so the Panel keeps its shape.
+        /// </summary>
+        public void SetSize(float heightMeters)
+        {
+            float aspect = (float)viewportWidth / viewportHeight;
+            SetViewportMeters(new Vector2(heightMeters * aspect, heightMeters));
+        }
+
+        void SetViewportMeters(Vector2 sizeMeters)
+        {
+            var v = PanelGeometry.ViewportFor(sizeMeters, minViewport, maxViewport);
+            SetViewport(v.x, v.y);
+        }
+
+        /// <summary>
+        /// Opens <paramref name="url"/>. Before the Remote Browser is connected it becomes the page to load on connecting (instead of the start URL);
+        /// while the connection is lost the call is ignored (the Backend reopens the last page when it reconnects).
+        /// </summary>
+        public void Navigate(string url)
+        {
+            if (TryGetConnectedBackend(out var connected)) connected.Navigate(url);
+            else if (backend == null || backend.State == ConnectionState.Connecting) startUrl = url;
+        }
+
+        /// <summary>The page's title changed.</summary>
+        public event Action<string> TitleChanged;
+
+        /// <summary>The page's address changed (a navigation, or a redirect).</summary>
+        public event Action<string> UrlChanged;
+
+        /// <summary>The connection to the Remote Browser changed: Connected, or Lost until the automatic reconnect succeeds.</summary>
+        public event Action<ConnectionState> StateChanged;
 
         void ApplyViewport()
         {
@@ -158,6 +193,12 @@ namespace XRWebview
                 Fail("No Remote Browser endpoint configured.");
                 return;
             }
+            await ConnectAsync(resolved);
+        }
+
+        // Creates the Backend for the endpoint and connects it; the page to load is the start URL or what Navigate asked for meanwhile.
+        internal async Task ConnectAsync(string resolved)
+        {
             var session = new CdpBackend(resolved, new BackendOptions { ViewportWidth = viewportWidth, ViewportHeight = viewportHeight });
             backend = session;
             session.HoverTargetChanged += h => Hover = h;
@@ -165,6 +206,9 @@ namespace XRWebview
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
             session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
             session.FrameDecoded += _ => FrameDecoded?.Invoke();
+            session.TitleChanged += t => TitleChanged?.Invoke(t);
+            session.UrlChanged += u => UrlChanged?.Invoke(u);
+            session.StateChanged += st => StateChanged?.Invoke(st);
             try
             {
                 await session.ConnectAsync();
@@ -191,10 +235,14 @@ namespace XRWebview
         void Update()
         {
             if (layoutDirty) ApplyLayout();
-            backend?.Pump();
+            Pump();
         }
 
-        void OnDisable()
+        internal void Pump() => backend?.Pump();
+
+        void OnDisable() => Disconnect();
+
+        internal void Disconnect()
         {
             backend?.Dispose();
             backend = null;

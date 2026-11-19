@@ -50,7 +50,6 @@ MonoBehaviour:
   startUrl: https://wikipedia.com
   viewportWidth: 1280
   viewportHeight: 720
-  height: 1
   document: {fileID: 8572058977823942598}
   shapeMaterial: {fileID: 2100000, guid: 958cf55f28a0946069f0fc649a221989, type: 2}
 --- !u!1 &8522693180078596854

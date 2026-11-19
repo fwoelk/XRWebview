@@ -7,4 +7,4 @@ The package compiles and the Panel works without this Sample. Typing needs two i
 1. XR Interaction Toolkit > **Spatial Keyboard** (provides the `Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard` assembly and its TextMeshPro dependencies).
 2. XR Webview > **Keyboard** (this Sample: `SpatialKeyboardToggle`, `SpatialKeyboardRig.prefab`).
 
-Then put `SpatialKeyboardRig.prefab` into the scene.
+Then put `SpatialKeyboardRig.prefab` into the scene and assign the Panel to its `SpatialKeyboardToggle`.
