@@ -12,9 +12,9 @@
         The ScrollView is not for scrolling (its content is as large as itself): the rig's thumbstick UI scroll action is enabled only while a
         ScrollView is hovered, and it must reach the page. PageView stops the WheelEvent so the ScrollView never handles it.
     -->
-    <ui:ScrollView name="page-scroll" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden" style="width: 1280px; height: 720px;">
+    <ui:ScrollView name="page-scroll" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
         <!-- The page view: Viewport size in document pixels. PageView shows the Backend texture here and takes the tracked pointer events. -->
-        <ui:VisualElement name="page-view" style="width: 1280px; height: 720px;" />
+        <ui:VisualElement name="page-view" />
     </ui:ScrollView>
     <ui:VisualElement name="status-bar" class="bar">
         <ui:Label name="status" />

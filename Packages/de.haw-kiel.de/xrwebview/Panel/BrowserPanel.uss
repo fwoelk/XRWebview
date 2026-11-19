@@ -1,4 +1,4 @@
-/* Document: 1280 px wide; Toolbar 56 px + page view 720 px + Status Bar 56 px. */
+/* Document: Viewport wide; Toolbar 56 px + page view (Viewport height) + Status Bar 56 px. The page-sized elements get their size from BrowserPanel. */
 .bar {
     flex-direction: row;
     align-items: center;
@@ -49,8 +49,6 @@
     position: absolute;
     left: 0;
     top: 56px;
-    width: 1280px;
-    height: 720px;
     background-color: black;
     align-items: center;
     justify-content: center;
@@ -68,7 +66,6 @@
     position: absolute;
     left: 0;
     top: 56px;
-    width: 1280px;
     font-size: 22px;
     color: rgb(102, 255, 102);
     -unity-text-align: upper-center;

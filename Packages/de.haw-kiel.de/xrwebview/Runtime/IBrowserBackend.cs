@@ -34,6 +34,9 @@ namespace XRWebview
         /// <summary>The page reports an editable element gaining (true) or losing (false) focus.</summary>
         event Action<bool> EditableFocusChanged;
 
+        /// <summary>Requests a new Viewport in page pixels: the page is laid out at this size and the Frames (and the Texture) follow. Kept across reconnects.</summary>
+        void SetViewport(int width, int height);
+
         void Navigate(string url);
         void Reload();
         void Back();

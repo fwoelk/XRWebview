@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace XRWebview
 {
     /// <summary>
-    /// World-space Panel: owns a Backend and keeps the Viewport aspect ratio. The Frames are shown, and pointer input is taken, by the
+    /// World-space Panel: owns a Backend and follows the requested Viewport at a fixed 720 pixels per meter (ADR 0004). The Frames are shown, and pointer input is taken, by the
     /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>, <see cref="PanelChrome"/>). This object is not scaled:
-    /// the page is <see cref="PageSize"/> meters, centered on it, and the document is scaled to match.
+    /// the page is <see cref="PageSize"/> meters, centered on it, and the document is laid out to match.
     /// </summary>
     public sealed class BrowserPanel : MonoBehaviour
     {
@@ -22,11 +23,13 @@ namespace XRWebview
         [Tooltip("In the Editor, launch and use the Editor Chrome instead of the endpoint above. Untick to point the Editor at the start script's Chrome.")]
         [SerializeField] bool useEditorChrome = true;
         [SerializeField] string startUrl = "https://wikipedia.com";
+        [Tooltip("The requested Viewport in page pixels; changing it while running re-lays out the page. The Panel is Viewport / 720 meters.")]
         [SerializeField] int viewportWidth = 1280;
         [SerializeField] int viewportHeight = 720;
-        [Tooltip("World height of the Panel in meters; the width follows the Viewport aspect ratio.")]
-        [SerializeField] float height = 1f;
-        [Tooltip("The child with the UIDocument. Its scale is set so the page is `height` meters tall (the page view is Viewport pixels at 100 pixels per unit).")]
+        [Tooltip("Smallest Viewport the Panel accepts. A bigger Viewport costs more JPEG decode time on the Quest (about 10 ms at 1280x720).")]
+        [SerializeField] Vector2Int minViewport = new Vector2Int(640, 360);
+        [SerializeField] Vector2Int maxViewport = new Vector2Int(1920, 1080);
+        [Tooltip("The child with the UIDocument. It is scaled to 720 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar.")]
         [SerializeField] Transform document;
         [Tooltip("Unlit material the Reticle copies.")]
         [SerializeField] Material shapeMaterial;
@@ -59,8 +62,8 @@ namespace XRWebview
         /// <summary>The error shown over the page, or null.</summary>
         public string Message { get; private set; }
 
-        /// <summary>The page's size in meters (the Viewport aspect ratio at <c>height</c> meters tall), centered on this object.</summary>
-        public Vector2 PageSize => new Vector2(height * viewportWidth / viewportHeight, height);
+        /// <summary>The page's size in meters (the Viewport at 720 pixels per meter), centered on this object.</summary>
+        public Vector2 PageSize => PanelGeometry.SizeMeters(new Vector2Int(viewportWidth, viewportHeight));
 
         /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
         public Vector3 PageToLocal(Vector2 uv, float z = 0f) => new Vector3((uv.x - 0.5f) * PageSize.x, (uv.y - 0.5f) * PageSize.y, z);
@@ -78,9 +81,75 @@ namespace XRWebview
             return connected != null;
         }
 
+        const float BarHeightPixels = 56f; // Toolbar and Status Bar (BrowserPanel.uss)
+        const float UnitsPerPixel = 0.01f; // the document is laid out at 100 pixels per unit
+        Vector2Int appliedViewport;
+        bool layoutDirty;
+
+        /// <summary>The Viewport in page pixels currently requested.</summary>
+        public Vector2Int Viewport => new Vector2Int(viewportWidth, viewportHeight);
+
+        /// <summary>
+        /// Switches to another Viewport (clamped to the allowed range) while running: Chrome re-lays out the page, the screencast restarts
+        /// and the Panel grows or shrinks at 720 pixels per meter with its top-left corner staying in place.
+        /// </summary>
+        public void SetViewport(int width, int height)
+        {
+            var clamped = new Vector2Int(Mathf.Clamp(width, minViewport.x, maxViewport.x), Mathf.Clamp(height, minViewport.y, maxViewport.y));
+            viewportWidth = clamped.x;
+            viewportHeight = clamped.y;
+            ApplyViewport();
+        }
+
+        void ApplyViewport()
+        {
+            var requested = Viewport;
+            if (requested == appliedViewport) return;
+            Vector2 oldSize = PanelGeometry.SizeMeters(appliedViewport);
+            Vector2 newSize = PanelGeometry.SizeMeters(requested);
+            if (appliedViewport != Vector2Int.zero)
+                transform.position = PanelGeometry.AnchoredPosition(transform.position, transform.rotation, oldSize, newSize);
+            appliedViewport = requested;
+            backend?.SetViewport(requested.x, requested.y);
+            layoutDirty = true;
+        }
+
+        // Inspector edits while running.
+        void OnValidate()
+        {
+            if (Application.isPlaying && isActiveAndEnabled) SetViewport(viewportWidth, viewportHeight);
+        }
+
+        // Sizes the document, its collider and the page-sized elements for the Viewport. Waits for the document's root to exist.
+        void ApplyLayout()
+        {
+            if (document == null) return;
+            var ui = document.GetComponent<UIDocument>();
+            var root = ui != null ? ui.rootVisualElement : null;
+            if (root == null) return;
+            layoutDirty = false;
+            float w = appliedViewport.x, h = appliedViewport.y;
+            document.localScale = Vector3.one * (100f / PanelGeometry.PixelsPerMeter);
+            ui.worldSpaceSize = new Vector2(w, h + 2f * BarHeightPixels);
+            if (document.TryGetComponent<BoxCollider>(out var box))
+                box.size = new Vector3(w * UnitsPerPixel, (h + 2f * BarHeightPixels) * UnitsPerPixel, box.size.z);
+            void Size(string name, bool withHeight)
+            {
+                var e = root.Q(name);
+                if (e == null) return;
+                e.style.width = w;
+                if (withHeight) e.style.height = h;
+            }
+            Size("page-scroll", true);
+            Size("page-view", true);
+            Size("message", true);
+            Size("overlay", false);
+        }
+
         async void OnEnable()
         {
-            if (document != null) document.localScale = Vector3.one * (height * 100f / viewportHeight); // Viewport pixels at 100 per unit
+            appliedViewport = Vector2Int.zero; // the first apply lays out without moving the Panel
+            ApplyViewport();
             if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
             ShowMessage(null);
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
@@ -119,7 +188,11 @@ namespace XRWebview
             Message = message;
         }
 
-        void Update() => backend?.Pump();
+        void Update()
+        {
+            if (layoutDirty) ApplyLayout();
+            backend?.Pump();
+        }
 
         void OnDisable()
         {
