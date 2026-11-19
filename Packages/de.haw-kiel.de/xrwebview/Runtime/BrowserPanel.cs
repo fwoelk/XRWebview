@@ -102,10 +102,12 @@ namespace XRWebview
         /// Sets the Panel's height in meters; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
         /// Viewport's current aspect ratio, so the Panel keeps its shape.
         /// </summary>
-        public void SetSize(float heightMeters)
+        public void SetSize(float heightMeters) => SetSize(new Vector2(heightMeters * viewportWidth / viewportHeight, heightMeters));
+
+        /// <summary>Sets the Panel's width and height in meters independently; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits.</summary>
+        public void SetSize(Vector2 sizeMeters)
         {
-            float aspect = (float)viewportWidth / viewportHeight;
-            var v = PanelGeometry.ViewportFor(new Vector2(heightMeters * aspect, heightMeters), minViewport, maxViewport);
+            var v = PanelGeometry.ViewportFor(sizeMeters, minViewport, maxViewport);
             SetViewport(v.x, v.y);
         }
 

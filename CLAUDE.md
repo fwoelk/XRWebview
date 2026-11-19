@@ -12,7 +12,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 
 ## Architecture
 
-- Public API: only `BrowserPanel` (`Navigate`, `SetSize`, `TitleChanged`, `UrlChanged`, `StateChanged`); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
+- Public API: only `BrowserPanel` (`Navigate`, `SetSize` (height, or width and height), `TitleChanged`, `UrlChanged`, `StateChanged`); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
 - Menu command `Tools > XR Webview > Set Up Scene` (`PanelSceneSetup`) adds the EventSystem, XR UI Toolkit Manager and Panel Input Configuration.
 - The Spatial Keyboard is a package Sample (`Samples~/Keyboard`), imported into `Assets/Samples/XR Webview/0.1.0`.
 - `Packages/manifest.json` references the package as `file:de.haw-kiel.de/xrwebview`: Unity treats only direct children of `Packages/` as embedded.

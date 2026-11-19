@@ -141,6 +141,22 @@ namespace XRWebview.Tests
         }
 
         [Test]
+        public void SetSize_WidthAndHeight_SetTheViewportIndependentlyAt720PixelsPerMeter()
+        {
+            panel.SetSize(new Vector2(1.5f, 1f)); // 1080 x 720 px
+
+            Assert.AreEqual(new Vector2Int(1080, 720), panel.Viewport);
+        }
+
+        [Test]
+        public void SetSize_WidthAndHeight_ClampToTheViewportLimits()
+        {
+            panel.SetSize(new Vector2(0.1f, 10f));
+
+            Assert.AreEqual(new Vector2Int(640, 1080), panel.Viewport);
+        }
+
+        [Test]
         public void SetSize_WhenConnected_ReLaysOutThePage()
         {
             Connect();
