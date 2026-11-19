@@ -56,9 +56,9 @@ _Avoid_: Address bar, nav bar
 The strip below the Panel showing the connection state, page loading and a hovered link's address.
 _Avoid_: Footer, info bar
 
-**Resize handle**:
-The grabbable mark at the outer bottom-right corner of the Panel; dragging it changes the Panel's size and, with it, the Viewport.
-_Avoid_: Corner, scale handle
+**Host app**:
+An existing XR app that embeds the Panel, such as XR Claw. It decides where the Panel sits, how big it is and how it is moved.
+_Avoid_: Host project, client app, consumer
 
 **Overlay**:
 Development-only statistics (decode time, frame rate, click-to-frame latency) drawn on the Panel.
