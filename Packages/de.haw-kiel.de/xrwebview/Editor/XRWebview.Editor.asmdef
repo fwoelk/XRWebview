@@ -3,7 +3,9 @@
     "rootNamespace": "XRWebview.Editor",
     "references": [
         "XRWebview.Cdp",
-        "XRWebview"
+        "XRWebview",
+        "Unity.XR.Interaction.Toolkit",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"
