@@ -1,0 +1,19 @@
+{
+    "name": "XRWebview.Keyboard",
+    "rootNamespace": "XRWebview",
+    "references": [
+        "XRWebview",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

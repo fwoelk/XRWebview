@@ -1,4 +1,4 @@
-# XR Chrome Webview
+# XR Webview
 
 A browser shown on a world-space surface in a Meta Quest 3 headset (and in the Unity Editor), where the browser itself runs as Chrome on the user's laptop.
 
