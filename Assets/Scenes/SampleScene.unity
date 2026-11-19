@@ -220,6 +220,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SpatialKeyboardRig
       objectReference: {fileID: 0}
+    - target: {fileID: 3759126207191873588, guid: 817a7b8b4866e497fa5d105cdb508c9c, type: 3}
+      propertyPath: panel
+      value: 
+      objectReference: {fileID: 2051739299}
     - target: {fileID: 7931410687651338489, guid: 817a7b8b4866e497fa5d105cdb508c9c, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -726,6 +730,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 240fb6e9b7b574e61a7508edd52bd2fc, type: 3}
+--- !u!114 &2051739299 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4010448484126549624, guid: 240fb6e9b7b574e61a7508edd52bd2fc, type: 3}
+  m_PrefabInstance: {fileID: 2051739213}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

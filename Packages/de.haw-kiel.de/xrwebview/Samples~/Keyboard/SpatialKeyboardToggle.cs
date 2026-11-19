@@ -11,7 +11,7 @@ namespace XRWebview
     public sealed class SpatialKeyboardToggle : MonoBehaviour
     {
         [SerializeField] XRKeyboard keyboard;
-        [Tooltip("Optional. Found in the scene when empty.")]
+        [Tooltip("The Panel the keyboard types into.")]
         [SerializeField] BrowserPanel panel;
         [SerializeField] InputAction toggleAction = new InputAction("Toggle Spatial Keyboard", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
         [Tooltip("Where the keyboard opens, relative to the head (yaw only): metres ahead, metres below eye level.")]
@@ -30,7 +30,7 @@ namespace XRWebview
         void Awake()
         {
             if (keyboard == null) keyboard = GetComponentInChildren<XRKeyboard>(true);
-            if (panel == null) panel = FindAnyObjectByType<BrowserPanel>();
+            if (panel == null) Debug.LogError("SpatialKeyboardToggle: assign the Panel.", this);
             keyboard.gameObject.SetActive(false);
         }
 
