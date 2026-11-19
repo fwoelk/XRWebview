@@ -16,7 +16,7 @@ A remote Chrome (via the Chrome DevTools Protocol) mirrored into a world-space P
 3. Run the menu command `Tools > XR Webview > Set Up Scene`. It adds an EventSystem, the XR UI Toolkit Manager and the Panel Input Configuration when missing; running it again adds nothing.
 4. Set the endpoint on the Panel (default `http://127.0.0.1:9222`). In the Editor, the Panel launches its own headless Chrome unless `useEditorChrome` is unticked.
    From code, the Panel's public API is `Navigate(url)`, `SetSize(heightMeters)` (the Viewport follows at 720 px/m) and the events `TitleChanged`, `UrlChanged` and `StateChanged`.
-5. For a headset, run the start script in Cable mode with the headset attached: `Scripts~/start-remote-browser.sh` (override `ADB` if needed).
+5. For a headset, run the start script in Cable mode with the headset attached: `start-remote-browser.sh` (override `ADB` if needed). In a Host app it is at `Library/PackageCache/de.haw-kiel.de.xrwebview@*/Scripts~/start-remote-browser.sh`; for an embedded or local package, under `Scripts~/` in the package folder.
 
 ## Optional: Spatial Keyboard
 
