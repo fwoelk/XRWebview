@@ -7,12 +7,12 @@
 ## Start the Remote Browser
 
 ```
-scripts/start-remote-browser.sh
+Packages/de.haw-kiel.de/xrwebview/Scripts~/start-remote-browser.sh
 ```
 
 Starts headless Chrome with its debugging port on localhost only (default 9222, override with `PORT`) and a throwaway profile, and runs `adb reverse` so a Quest connected over USB reaches it as localhost. Ctrl-C stops Chrome and removes the bridge. Overrides: `CHROME`, `ADB`, `PORT`.
 
-`scripts/test-start-remote-browser.sh` checks this behavior (uses a fake adb).
+`Packages/de.haw-kiel.de/xrwebview/Scripts~/test-start-remote-browser.sh` checks this behavior (uses a fake adb).
 
 ## details
 see [[handoff-openwebview-remote-chrome-cdp.md]]

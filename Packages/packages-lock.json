@@ -7,7 +7,7 @@
       "dependencies": {}
     },
     "com.unity.collab-proxy": {
-      "version": "2.13.6",
+      "version": "2.14.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
@@ -228,7 +228,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.xr.management": {
-      "version": "4.5.3",
+      "version": "4.7.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {
@@ -252,6 +252,16 @@
         "com.unity.xr.legacyinputhelpers": "2.1.2"
       },
       "url": "https://packages.unity.com"
+    },
+    "de.haw-kiel.de.xrwebview": {
+      "version": "file:de.haw-kiel.de/xrwebview",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.xr.interaction.toolkit": "3.7.0",
+        "com.unity.inputsystem": "1.20.1",
+        "com.unity.nuget.newtonsoft-json": "3.2.2"
+      }
     },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",

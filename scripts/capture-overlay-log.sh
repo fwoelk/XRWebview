@@ -24,4 +24,4 @@ PY
 "$ADB" logcat -c
 echo "clock-offset quest-minus-laptop=$OFFSET" | tee "$OUT"
 echo "Writing the Overlay and trace lines to $OUT (Ctrl-C to stop)"
-"$ADB" logcat -v time -s Unity | grep --line-buffered "XRChromeWebview \(overlay\|trace\)" | tee -a "$OUT"
+"$ADB" logcat -v time -s Unity | grep --line-buffered "XRWebview \(overlay\|trace\)" | tee -a "$OUT"
