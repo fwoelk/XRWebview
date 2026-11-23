@@ -1,6 +1,6 @@
 {
   "name": "de.haw-kiel.de.xrwebview",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "XR Webview",
   "description": "A remote Chrome (via the Chrome DevTools Protocol) mirrored into a world-space panel for XR.",
   "unity": "6000.6",
