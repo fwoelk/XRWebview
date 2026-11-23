@@ -29,10 +29,10 @@ namespace XRWebview.Tests
 
         [TestCase("")]
         [TestCase("garbage")]
-        [TestCase("abc\n/tmp/xrchromewebview-profile-0123456789abcdef0123456789abcdef")]
+        [TestCase("abc\n/tmp/xrwebview-profile-0123456789abcdef0123456789abcdef")]
         [TestCase("12\n/Users/felix/Library")]                                   // not our naming
-        [TestCase("12\n/tmp/xrchromewebview-profile-../../etc")]                  // traversal / bad leaf
-        [TestCase("12\n/tmp/xrchromewebview-profile-0123")]                       // bad guid length
+        [TestCase("12\n/tmp/xrwebview-profile-../../etc")]                  // traversal / bad leaf
+        [TestCase("12\n/tmp/xrwebview-profile-0123")]                       // bad guid length
         public void TryParsePidFile_RejectsAnythingNotOurProfileNaming(string content)
         {
             Assert.That(ChromeLauncherLogic.TryParsePidFile(content, out _, out _), Is.False);
@@ -43,7 +43,7 @@ namespace XRWebview.Tests
         {
             string profile = ChromeLauncherLogic.NewProfileDir("/tmp");
             string marker = ChromeLauncherLogic.ProfileMarker(profile);
-            Assert.That(marker, Does.StartWith("xrchromewebview-profile-"));
+            Assert.That(marker, Does.StartWith("xrwebview-profile-"));
             Assert.That(marker, Does.Not.Contain("/"));
             Assert.That(profile, Does.EndWith(marker));
         }

@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: HAW Kiel
-  productName: XRChromeWebview
+  productName: XRWebview
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -174,8 +174,8 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: de.haw_kiel.xrchromewebview
-    Standalone: de.haw_kiel.xrchromewebview
+    Android: de.haw_kiel.xrwebview
+    Standalone: de.haw_kiel.xrwebview
     iPhone: com.Unity-Technologies.com.unity.template.urp-blank
     tvOS: com.Unity-Technologies.com.unity.template.urp-blank
   buildNumber:
@@ -825,14 +825,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: XRChromeWebview
+  metroPackageName: XRWebview
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: XRChromeWebview
+  metroApplicationDescription: XRWebview
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

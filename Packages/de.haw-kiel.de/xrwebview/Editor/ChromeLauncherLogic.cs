@@ -9,7 +9,7 @@ namespace XRWebview.Editor
     /// <summary>Pure helpers of <see cref="ChromeLauncher"/> (no process or file side effects).</summary>
     public static class ChromeLauncherLogic
     {
-        const string Prefix = "xrchromewebview-profile-";
+        const string Prefix = "xrwebview-profile-";
         static readonly Regex Leaf = new Regex("^" + Prefix + "[0-9a-f]{32}$");
 
         public static int FindFreePort()
