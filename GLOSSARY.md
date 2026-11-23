@@ -49,15 +49,15 @@ A press of the Controller ray or poke on the Panel, sent to the Remote Browser a
 _Avoid_: Click, grab, drag scroll
 
 **Toolbar**:
-The strip above the Panel with Back, Forward, Reload and the page address.
+The strip above the page with Back, Forward, Reload and the page address. The Host app can leave it out.
 _Avoid_: Address bar, nav bar
 
 **Status Bar**:
-The strip below the Panel showing the connection state, page loading and a hovered link's address.
+The strip below the page showing the connection state, page loading and a hovered link's address. The Host app can leave it out.
 _Avoid_: Footer, info bar
 
 **Host app**:
-An existing XR app that embeds the Panel, such as XR Claw. It decides where the Panel sits, how big it is and how it is moved.
+An existing XR app that embeds the Panel, such as XR Claw. It decides where the Panel sits, how big it is and how it is moved, and it can drive the page's navigation itself, with or without the Panel's own Toolbar and Status Bar.
 _Avoid_: Host project, client app, consumer
 
 **Overlay**:

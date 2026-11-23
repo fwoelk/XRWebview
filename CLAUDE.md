@@ -12,7 +12,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 
 ## Architecture
 
-- Public API: only `BrowserPanel` (`Navigate`, `SetSize` (height, or width and height), `TitleChanged`, `UrlChanged`, `StateChanged`); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
+- Public API: only `BrowserPanel` (`Navigate`, `GoBack`, `GoForward`, `Reload`, `CanGoBack`, `CanGoForward`, `SetSize` (height, or width and height), `TitleChanged`, `UrlChanged`, `StateChanged`, `NavigationChanged`; Inspector fields `showToolbar`, `showStatusBar`, `hostOwnsPose` for a Host app that draws its own chrome and owns the pose, #51); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
 - Menu command `Tools > XR Webview > Set Up Scene` (`PanelSceneSetup`) adds the EventSystem, XR UI Toolkit Manager and Panel Input Configuration.
 - The Spatial Keyboard is a package Sample (`Samples~/Keyboard`), imported into `Assets/Samples/XR Webview/0.1.0`.
 - `Packages/manifest.json` references the package as `file:de.haw-kiel.de/xrwebview`: Unity treats only direct children of `Packages/` as embedded.
@@ -20,7 +20,7 @@ Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome 
 - `CdpClient`: `ClientWebSocket` wrapper (id/response matching, event dispatch). No UnityEngine dependency, so it can be tested in an edit-mode test assembly. Uses `com.unity.nuget.newtonsoft-json`, not `JsonUtility`.
 - `RemoteBrowserSession`: `Page.startScreencast` frames are decoded to a `Texture2D`. Every `Page.screencastFrame` must be answered with `Page.screencastFrameAck` (using the frame's `sessionId`), or Chrome stops sending frames.
 - Input: XRI owns the pointing (docs/adr/0002). Page presses are touch events (`Input.dispatchTouchEvent`, docs/adr/0003), not mouse events; panel UV (V flipped) × page pixel size gives the page position. Text goes through `Input.insertText`, with `Input.dispatchKeyEvent` for Enter, Backspace and Tab.
-- `BrowserPanel`: a UI Toolkit document (UXML/USS) on a world-space panel with a Toolbar, the page view showing the screencast texture, and a Status Bar; XRI delivers the pointer events.
+- `BrowserPanel`: a UI Toolkit document (UXML/USS) on a world-space panel with an optional Toolbar, the page view showing the screencast texture, and an optional Status Bar (the transform stays at the page center whichever bars show); XRI delivers the pointer events.
 - Editor-only Chrome launcher: must kill Chrome on `OnDisable`, play-mode exit and before domain reload. Orphaned Chrome processes are the main failure mode.
 - Keep the browser behind a small `IBrowserBackend` interface (for a mock backend and a possible later WebRTC backend). Do not build a plugin framework.
 

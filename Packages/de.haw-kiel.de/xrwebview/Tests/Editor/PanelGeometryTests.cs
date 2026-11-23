@@ -57,5 +57,15 @@ namespace XRWebview.Tests
             var moved = PanelGeometry.AnchoredPosition(Vector3.zero, Quaternion.identity, new Vector2(2f, 1f), new Vector2(4f, 3f));
             Assert.That(moved, Is.EqualTo(new Vector3(1f, -1f, 0f)).Using(Vector3EqualityComparer.Instance));
         }
+
+        // The document is the page plus the bars; the page must stay at the Panel's origin, so the document moves toward the bar that is shown.
+        [TestCase(56f, 56f, 0f)]
+        [TestCase(0f, 0f, 0f)]
+        [TestCase(56f, 0f, 28f / 720f)] // Toolbar only: the document's center is above the page's, so the document moves up
+        [TestCase(0f, 56f, -28f / 720f)] // Status Bar only: it moves down
+        public void DocumentOffsetMeters_KeepsThePageCentered(float topBar, float bottomBar, float expected)
+        {
+            Assert.AreEqual(expected, PanelGeometry.DocumentOffsetMeters(topBar, bottomBar), 1e-6f);
+        }
     }
 }

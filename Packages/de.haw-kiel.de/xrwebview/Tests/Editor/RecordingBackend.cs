@@ -14,6 +14,9 @@ namespace XRWebview.Tests
         public bool IsConnected { get; set; } = true;
         public ConnectionState State { get; set; } = ConnectionState.Connected;
         public bool IsLoading { get; set; }
+        public bool CanGoBack { get; set; }
+        public bool CanGoForward { get; set; }
+        public event Action NavigationChanged;
         public event Action<ConnectionState> StateChanged;
         public event Action LoadingStarted;
         public event Action Loaded;

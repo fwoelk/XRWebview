@@ -8,6 +8,8 @@ When the Host app (or this repo's demo scene) sets the Panel's size, width and h
 
 Amended for #29: the Panel no longer has a Resize handle of its own. Moving and sizing belong to the Host app (for XR Claw, a Workspace item with its own Title bar and Grab handle), which sets the size from code.
 
+Amended for #51: the Panel's transform always sits at the center of the page, whichever of the Toolbar and Status Bar are shown. A bar that is left out only shrinks the surface: a one-sided bar shifts the UI document (and its collider) away from the transform, never the transform away from the page. A Host app that owns the pose (`hostOwnsPose`) gets no `PanelPlacement`, and resizing never moves the transform.
+
 ## Consequences
 
 - A resize needs a new `Emulation.setDeviceMetricsOverride`, a screencast restart and a texture reallocation, so it is too heavy to repeat many times per second.

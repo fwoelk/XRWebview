@@ -109,6 +109,10 @@ namespace XRWebview
 
         public bool IsLoading { get; private set; }
 
+        public bool CanGoBack { get; private set; }
+        public bool CanGoForward { get; private set; }
+        public event Action NavigationChanged;
+
         void SetState(ConnectionState state)
         {
             mainThread.Enqueue(() =>
@@ -196,7 +200,11 @@ namespace XRWebview
                     {
                         mainFrameId = (string)p["frame"]["id"] ?? mainFrameId;
                         OnUrl((string)p["frame"]["url"]);
+                        _ = RefreshHistoryAsync();
                     }
+                    break;
+                case "Page.navigatedWithinDocument":
+                    if (mainFrameId == null || (string)p["frameId"] == mainFrameId) _ = RefreshHistoryAsync();
                     break;
                 case "Target.targetInfoChanged":
                     OnTitle((string)p["targetInfo"]["title"]);
@@ -443,6 +451,26 @@ namespace XRWebview
                 int target = (int)history["currentIndex"] + delta;
                 if (target < 0 || target >= entries.Count) return;
                 await page.SendAsync("Page.navigateToHistoryEntry", new JObject { ["entryId"] = (int)entries[target]["id"] }).ConfigureAwait(false);
+            }
+            catch (Exception e) { ReportFailure(e); }
+        }
+
+        // Reads the page's history to update CanGoBack and CanGoForward after a navigation.
+        async Task RefreshHistoryAsync()
+        {
+            try
+            {
+                var history = await page.SendAsync("Page.getNavigationHistory").ConfigureAwait(false);
+                int? index = (int?)history["currentIndex"];
+                if (index == null || !(history["entries"] is JArray entries)) return;
+                bool back = index > 0, forward = index < entries.Count - 1;
+                mainThread.Enqueue(() =>
+                {
+                    if (CanGoBack == back && CanGoForward == forward) return;
+                    CanGoBack = back;
+                    CanGoForward = forward;
+                    NavigationChanged?.Invoke();
+                });
             }
             catch (Exception e) { ReportFailure(e); }
         }

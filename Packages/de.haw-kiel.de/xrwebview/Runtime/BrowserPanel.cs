@@ -29,8 +29,14 @@ namespace XRWebview
         [Tooltip("Smallest Viewport the Panel accepts. A bigger Viewport costs more JPEG decode time on the Quest (about 10 ms at 1280x720).")]
         [SerializeField] Vector2Int minViewport = new Vector2Int(640, 360);
         [SerializeField] Vector2Int maxViewport = new Vector2Int(1920, 1080);
-        [Tooltip("The child with the UIDocument. It is scaled to 720 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar.")]
+        [Tooltip("The child with the UIDocument. It is scaled to 720 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar, whichever are shown.")]
         [SerializeField] Transform document;
+        [Tooltip("Show the Toolbar above the page. Untick when the Host app draws its own header; read once when the Panel starts.")]
+        [SerializeField] bool showToolbar = true;
+        [Tooltip("Show the Status Bar below the page. Untick to leave the connection state to StateChanged; read once when the Panel starts.")]
+        [SerializeField] bool showStatusBar = true;
+        [Tooltip("The Host app places and moves the Panel: no PanelPlacement is added, and resizing keeps the Panel's transform where it is.")]
+        [SerializeField] bool hostOwnsPose;
         [Tooltip("Unlit material the Reticle copies.")]
         [SerializeField] Material shapeMaterial;
 
@@ -121,6 +127,24 @@ namespace XRWebview
             else if (backend == null || backend.State == ConnectionState.Connecting) startUrl = url;
         }
 
+        /// <summary>Goes one entry back in the page's history; does nothing at its start or while the Remote Browser is not connected.</summary>
+        public void GoBack() { if (TryGetConnectedBackend(out var connected)) connected.Back(); }
+
+        /// <summary>Goes one entry forward in the page's history; does nothing at its end or while the Remote Browser is not connected.</summary>
+        public void GoForward() { if (TryGetConnectedBackend(out var connected)) connected.Forward(); }
+
+        /// <summary>Reloads the page; does nothing while the Remote Browser is not connected.</summary>
+        public void Reload() { if (TryGetConnectedBackend(out var connected)) connected.Reload(); }
+
+        /// <summary>The page has an earlier history entry, so <see cref="GoBack"/> does something.</summary>
+        public bool CanGoBack => backend is { CanGoBack: true };
+
+        /// <summary>The page has a later history entry, so <see cref="GoForward"/> does something.</summary>
+        public bool CanGoForward => backend is { CanGoForward: true };
+
+        /// <summary>Raised when <see cref="CanGoBack"/> or <see cref="CanGoForward"/> changes, so a Host app can grey its buttons.</summary>
+        public event Action NavigationChanged;
+
         /// <summary>The page's title changed.</summary>
         public event Action<string> TitleChanged;
 
@@ -136,7 +160,7 @@ namespace XRWebview
             if (requested == appliedViewport) return;
             Vector2 oldSize = PanelGeometry.SizeMeters(appliedViewport);
             Vector2 newSize = PanelGeometry.SizeMeters(requested);
-            if (appliedViewport != Vector2Int.zero)
+            if (appliedViewport != Vector2Int.zero && !hostOwnsPose)
                 transform.position = PanelGeometry.AnchoredPosition(transform.position, transform.rotation, oldSize, newSize);
             appliedViewport = requested;
             backend?.SetViewport(requested.x, requested.y);
@@ -158,10 +182,20 @@ namespace XRWebview
             if (root == null) return;
             layoutDirty = false;
             float w = appliedViewport.x, h = appliedViewport.y;
+            float topBar = showToolbar ? BarHeightPixels : 0f, bottomBar = showStatusBar ? BarHeightPixels : 0f;
+            float totalHeight = h + topBar + bottomBar;
             document.localScale = Vector3.one * (100f / PanelGeometry.PixelsPerMeter);
-            ui.worldSpaceSize = new Vector2(w, h + 2f * BarHeightPixels);
+            // The page stays at this object's origin, so a one-sided bar moves the document (and its collider) off the origin instead.
+            document.localPosition = new Vector3(document.localPosition.x, PanelGeometry.DocumentOffsetMeters(topBar, bottomBar), document.localPosition.z);
+            ui.worldSpaceSize = new Vector2(w, totalHeight);
             if (document.TryGetComponent<BoxCollider>(out var box))
-                box.size = new Vector3(w * UnitsPerPixel, (h + 2f * BarHeightPixels) * UnitsPerPixel, box.size.z);
+                box.size = new Vector3(w * UnitsPerPixel, totalHeight * UnitsPerPixel, box.size.z);
+            SetShown(root.Q("toolbar"), showToolbar);
+            SetShown(root.Q("status-bar"), showStatusBar);
+            var message = root.Q("message");
+            if (message != null) message.style.top = topBar;
+            var overlay = root.Q("overlay");
+            if (overlay != null) overlay.style.top = topBar;
             void Size(string name, bool withHeight)
             {
                 var e = root.Q(name);
@@ -175,11 +209,16 @@ namespace XRWebview
             Size("overlay", false);
         }
 
+        static void SetShown(VisualElement element, bool shown)
+        {
+            if (element != null) element.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         async void OnEnable()
         {
             appliedViewport = Vector2Int.zero; // the first apply lays out without moving the Panel
             ApplyViewport();
-            if (GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
+            if (!hostOwnsPose && GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
             ShowMessage(null);
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
             if (string.IsNullOrEmpty(resolved))
@@ -203,6 +242,7 @@ namespace XRWebview
             session.TitleChanged += t => TitleChanged?.Invoke(t);
             session.UrlChanged += u => UrlChanged?.Invoke(u);
             session.StateChanged += st => StateChanged?.Invoke(st);
+            session.NavigationChanged += () => NavigationChanged?.Invoke();
             try
             {
                 await session.ConnectAsync();

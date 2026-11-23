@@ -120,6 +120,87 @@ namespace XRWebview.Tests
             WaitPumped(() => states.Contains(ConnectionState.Lost));
         }
 
+        static JObject History(int currentIndex, int entries) => new JObject
+        {
+            ["currentIndex"] = currentIndex,
+            ["entries"] = new JArray(Enumerable.Range(0, entries).Select(i => new JObject { ["id"] = 100 + i })),
+        };
+
+        void EmitMainFrameNavigated() => server.EmitEvent("Page.frameNavigated", new JObject
+        {
+            ["frame"] = new JObject { ["id"] = "main", ["url"] = "https://example.com/" },
+        });
+
+        [Test]
+        public void Reload_WhenConnected_SendsPageReload()
+        {
+            Connect();
+
+            panel.Reload();
+
+            server.WaitForMessage("Page.reload");
+        }
+
+        [Test]
+        public void GoBackAndGoForward_WhenConnected_NavigateToTheNeighbouringHistoryEntry()
+        {
+            server.SetReply("Page.getNavigationHistory", History(currentIndex: 1, entries: 3));
+            Connect();
+
+            panel.GoBack();
+            server.WaitForCount("Page.navigateToHistoryEntry", 1);
+            panel.GoForward();
+            server.WaitForCount("Page.navigateToHistoryEntry", 2);
+
+            var ids = server.MessagesOf("Page.navigateToHistoryEntry").Select(m => (int)m.Params["entryId"]).ToList();
+            CollectionAssert.AreEqual(new[] { 100, 102 }, ids);
+        }
+
+        [Test]
+        public void GoBackAndGoForward_BeforeConnected_DoNothing()
+        {
+            Assert.DoesNotThrow(() => { panel.GoBack(); panel.GoForward(); panel.Reload(); });
+        }
+
+        [Test]
+        public void CanGoBackAndCanGoForward_FollowTheHistory_AndNavigationChangedIsRaisedOnChange()
+        {
+            Assert.IsFalse(panel.CanGoBack);
+            Assert.IsFalse(panel.CanGoForward);
+            server.SetReply("Page.getNavigationHistory", History(currentIndex: 1, entries: 3));
+            Connect();
+            int raised = 0;
+            panel.NavigationChanged += () => raised++;
+
+            EmitMainFrameNavigated();
+            WaitPumped(() => raised == 1);
+            Assert.IsTrue(panel.CanGoBack);
+            Assert.IsTrue(panel.CanGoForward);
+
+            server.SetReply("Page.getNavigationHistory", History(currentIndex: 0, entries: 3));
+            EmitMainFrameNavigated();
+            WaitPumped(() => raised == 2);
+            Assert.IsFalse(panel.CanGoBack);
+            Assert.IsTrue(panel.CanGoForward);
+        }
+
+        [Test]
+        public void NavigationChanged_IsNotRaisedWhenTheHistoryStateStaysTheSame()
+        {
+            server.SetReply("Page.getNavigationHistory", History(currentIndex: 1, entries: 2));
+            Connect();
+            int raised = 0;
+            panel.NavigationChanged += () => raised++;
+
+            EmitMainFrameNavigated();
+            WaitPumped(() => raised == 1);
+            server.EmitEvent("Page.navigatedWithinDocument", new JObject { ["frameId"] = "main", ["url"] = "https://example.com/#a" });
+            server.WaitForCount("Page.getNavigationHistory", 2);
+            for (int i = 0; i < 20; i++) { Thread.Sleep(10); panel.Pump(); }
+
+            Assert.AreEqual(1, raised);
+        }
+
         [Test]
         public void SetSize_DerivesTheViewportAt720PixelsPerMeter_WidthFollowingTheAspect()
         {
@@ -154,6 +235,40 @@ namespace XRWebview.Tests
             panel.SetSize(new Vector2(0.1f, 10f));
 
             Assert.AreEqual(new Vector2Int(640, 1080), panel.Viewport);
+        }
+
+        void SetField(string name, bool value)
+        {
+            var so = new UnityEditor.SerializedObject(panel);
+            so.FindProperty(name).boolValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        [Test]
+        public void SetSize_ByDefault_MovesThePanelToKeepTheTopLeftCornerInPlace()
+        {
+            go.transform.position = new Vector3(1f, 2f, 3f);
+            panel.SetSize(1f); // the first size is applied in place
+            var before = go.transform.position;
+
+            panel.SetSize(1.5f);
+
+            Assert.AreNotEqual(before, go.transform.position);
+        }
+
+        [Test]
+        public void SetSize_WhenTheHostAppOwnsThePose_NeverMovesThePanel()
+        {
+            SetField("hostOwnsPose", true);
+            go.transform.position = new Vector3(1f, 2f, 3f);
+            go.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
+
+            panel.SetSize(1f);
+            panel.SetSize(1.5f);
+            panel.SetSize(new Vector2(0.8f, 1.2f));
+
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), go.transform.position);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, 30f, 0f), go.transform.rotation), 1e-3f);
         }
 
         [Test]

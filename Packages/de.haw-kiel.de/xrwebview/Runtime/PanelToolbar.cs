@@ -89,7 +89,7 @@ namespace XRWebview
             }
         }
 
-        /// <summary>Follows a recreated Backend, and fades the icon of the activated button in and out while its action is working.</summary>
+        /// <summary>Follows a recreated Backend, greys Back and Forward at the ends of the history, and fades the icon of the activated button in and out while its action is working.</summary>
         public void Tick()
         {
             var current = backendSource();
@@ -100,6 +100,8 @@ namespace XRWebview
                 if (subscribedTo != null) { subscribedTo.UrlChanged += OnUrl; subscribedTo.Loaded += OnLoaded; }
             }
 
+            back.SetEnabled(current is { CanGoBack: true });
+            forward.SetEnabled(current is { CanGoForward: true });
             bool working = clock() < workUntil;
             Pulse(back, ToolbarItem.Back, working);
             Pulse(forward, ToolbarItem.Forward, working);

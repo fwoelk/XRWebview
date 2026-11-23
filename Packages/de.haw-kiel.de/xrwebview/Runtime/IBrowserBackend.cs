@@ -22,6 +22,15 @@ namespace XRWebview
         /// <summary>Raised when <see cref="State"/> changes.</summary>
         event Action<ConnectionState> StateChanged;
 
+        /// <summary>The page has an earlier history entry. Updated when the Backend is pumped, after each navigation.</summary>
+        bool CanGoBack { get; }
+
+        /// <summary>The page has a later history entry. Updated when the Backend is pumped, after each navigation.</summary>
+        bool CanGoForward { get; }
+
+        /// <summary>Raised when <see cref="CanGoBack"/> or <see cref="CanGoForward"/> changes.</summary>
+        event Action NavigationChanged;
+
         event Action LoadingStarted;
         event Action Loaded;
         event Action<string> TitleChanged;
