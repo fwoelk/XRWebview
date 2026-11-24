@@ -1,31 +1,35 @@
 # XR Webview
 
-A browser shown on a world-space surface in a Meta Quest 3 headset (and in the Unity Editor), where the browser itself runs as Chrome on the user's laptop.
+A browser shown on a world-space surface in a Meta Quest 3 headset (and in the Unity Editor), rendered either by Chrome on the user's laptop (the Remote Browser) or by an Android system WebView on the headset itself (the Headset Browser).
 
 ## Language
 
 **Panel**:
-The world-space surface in the scene that shows the Remote Browser and receives pointing input.
+The world-space surface in the scene that shows the browser (Remote Browser or Headset Browser) and receives pointing input.
 _Avoid_: Screen, window, webview
 
 **Remote Browser**:
 The Chrome instance running on the user's laptop that renders the pages.
 _Avoid_: Server, host browser
 
+**Headset Browser**:
+The Android system WebView running on the headset itself (`openwebview-unity`) that renders the pages when the Panel is switched off the Remote Browser.
+_Avoid_: Local browser, native webview, in-headset browser
+
 **Session**:
 One live connection to a single page of a Remote Browser.
 _Avoid_: Connection, tab
 
 **Frame**:
-One image of the page's current appearance, delivered by the Remote Browser.
+One image of the page's current appearance, delivered by the Remote Browser or captured from the Headset Browser.
 _Avoid_: Screenshot, snapshot
 
 **Viewport**:
-The page's own pixel size as the Remote Browser lays it out. One Viewport pixel always has the same physical size on the Panel, so resizing the Panel changes the Viewport.
+The page's own pixel size as the browser lays it out. One Viewport pixel always has the same physical size on the Panel, so resizing the Panel changes the Viewport.
 _Avoid_: Resolution, screen size
 
 **Backend**:
-Whatever drives a Remote Browser on behalf of a Panel.
+Whatever drives a Remote Browser or a Headset Browser on behalf of a Panel.
 _Avoid_: Driver, engine, provider
 
 **Pointer**:
@@ -45,7 +49,7 @@ What the page reports is under the Pointer: something clickable, a text field, o
 _Avoid_: Hovered element, target
 
 **Touch**:
-A press of the Controller ray or poke on the Panel, sent to the Remote Browser as a touch: a tap clicks, a drag scrolls. It ends on release or when the Pointer leaves the page.
+A press of the Controller ray or poke on the Panel, sent to the browser as a touch: a tap clicks, a drag scrolls. It ends on release or when the Pointer leaves the page.
 _Avoid_: Click, grab, drag scroll
 
 **Toolbar**:
