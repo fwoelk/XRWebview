@@ -8,7 +8,7 @@ Code exists: the Panel is the embedded UPM package `Packages/de.haw-kiel.de/xrwe
 
 ## Goal
 
-Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome DevTools Protocol (CDP) into a world-space panel on a Meta Quest 3. It is steered by controllers or touch. The same panel must also work in Unity Editor play mode on macOS. This is a new build and must not depend on the earlier OpenWebView package (Android WebView / AHardwareBuffer).
+A world-space browser panel for Meta Quest 3, steered by controllers or touch. On the headset it defaults to the Headset Browser (Android WebView via `com.reidpersson.openwebview`, ADR 0005), with a `remoteBrowser` switch to mirror headless Chrome from the user's macOS laptop over the Chrome DevTools Protocol (CDP). Unity Editor Play Mode on macOS always uses the Remote Browser.
 
 ## Architecture
 

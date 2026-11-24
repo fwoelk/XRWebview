@@ -1,74 +1,35 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
-using OpenWebViewKit;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace XRWebview.Tests
 {
     public class BrowserPanelBackendSwitchTests
     {
-        sealed class FakeHeadsetWebView : IHeadsetWebView
-        {
-            public readonly List<string> Calls = new List<string>();
-            public Texture Texture { get; set; }
-            public bool IsReady { get; set; } = true;
-            public bool CanGoBack { get; set; }
-            public bool CanGoForward { get; set; }
-            public int WebViewDpi { get; set; } = OpenWebViewBackend.DefaultDpi;
-            public bool Disposed { get; private set; }
-
-            public event Action<string> OnPageStarted;
-            public event Action OnPageLoaded;
-            public event Action<string> OnUrlChanged;
-            public event Action<string> OnTitleChanged;
-            public event Action<bool, bool> OnNavStateChanged;
-            public event Action<string> OnError;
-            public event Action<bool> OnInputFocusChanged;
-            public event Action<WebHoverKind, string> OnHoverChanged;
-
-            public void SetResolution(int width, int height, int dpi)
-            {
-                WebViewDpi = dpi;
-                Calls.Add($"resolution {width}x{height}@{dpi}");
-            }
-
-            public void LoadUrl(string url) => Calls.Add($"load {url}");
-            public void Reload() => Calls.Add("reload");
-            public void Back() => Calls.Add("back");
-            public void Forward() => Calls.Add("forward");
-            public void PointerDown(Vector2 uv) { }
-            public void PointerMove(Vector2 uv) { }
-            public void PointerUp(Vector2 uv) { }
-            public void Hover(Vector2 uv) { }
-            public void HoverExit(Vector2 uv) { }
-            public void Scroll(Vector2 delta, Vector2 atUv) { }
-            public void SendText(string text) { }
-            public void SendKey(int androidKeyCode) { }
-            public void Dispose() => Disposed = true;
-
-            public void RaiseUrlChanged(string url) => OnUrlChanged?.Invoke(url);
-        }
-
         FakeCdpServer server;
         GameObject go;
         BrowserPanel panel;
         List<FakeHeadsetWebView> createdWebViews;
+        bool initialHeadsetReady;
 
         [SetUp]
         public void SetUp()
         {
             server = new FakeCdpServer("page");
             createdWebViews = new List<FakeHeadsetWebView>();
+            initialHeadsetReady = true;
             BrowserPanel.HeadsetPlatformOverride = null;
             BrowserPanel.HeadsetWebViewFactory = _ =>
             {
-                var fake = new FakeHeadsetWebView();
+                var fake = new FakeHeadsetWebView { IsReady = initialHeadsetReady };
                 createdWebViews.Add(fake);
                 return fake;
             };
@@ -250,6 +211,85 @@ namespace XRWebview.Tests
             ToggleRemoteBrowser(true);
 
             Assert.AreSame(initialBackend, panel.Backend);
+        }
+
+        [Test]
+        public void Navigate_WhileConnectingAfterBackendSwitch_LoadsNewUrlInsteadOfStaleUrl()
+        {
+            BrowserPanel.HeadsetPlatformOverride = true;
+            StartBackend();
+            createdWebViews[0].RaiseUrlChanged("https://example.com/old");
+
+            server.HoldConnect();
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            Task pending;
+            try
+            {
+                panel.RemoteBrowser = true;
+                pending = panel.PendingStart;
+            }
+            finally { SynchronizationContext.SetSynchronizationContext(context); }
+
+            Assert.AreEqual(ConnectionState.Connecting, panel.Backend.State);
+            panel.Navigate("https://example.com/new");
+            server.ReleaseConnect();
+            if (pending != null && !pending.Wait(5000)) Assert.Fail("Timed out switching backend");
+
+            var nav = server.WaitForMessage("Page.navigate");
+            Assert.AreEqual("https://example.com/new", (string)nav.Params["url"]);
+        }
+
+        [Test]
+        public void Navigate_WhileHeadsetConnecting_LoadsNewUrlOnceReady()
+        {
+            BrowserPanel.HeadsetPlatformOverride = true;
+            initialHeadsetReady = false;
+            StartBackend();
+
+            Assert.AreEqual(ConnectionState.Connecting, panel.Backend.State);
+            panel.Navigate("https://example.com/queued");
+
+            createdWebViews[0].IsReady = true;
+            panel.Pump();
+
+            CollectionAssert.AreEqual(
+                new[] { "resolution 1280x720@250", "load https://example.com/queued" },
+                createdWebViews[0].Calls);
+        }
+
+        [Test]
+        public void SwitchingBackend_WhenCanGoBackOrForwardWasTrue_RaisesNavigationChanged()
+        {
+            BrowserPanel.HeadsetPlatformOverride = true;
+            StartBackend();
+            createdWebViews[0].RaiseNavStateChanged(true, true);
+            Assert.IsTrue(panel.CanGoBack);
+            Assert.IsTrue(panel.CanGoForward);
+
+            int navChanged = 0;
+            panel.NavigationChanged += () => navChanged++;
+
+            ToggleRemoteBrowser(true);
+
+            Assert.IsFalse(panel.CanGoBack);
+            Assert.IsFalse(panel.CanGoForward);
+            Assert.AreEqual(1, navChanged);
+        }
+
+        [Test]
+        public void HeadsetBrowser_ErrorBeforeReady_IsReportedInsteadOfDropped()
+        {
+            BrowserPanel.HeadsetPlatformOverride = true;
+            initialHeadsetReady = false;
+            StartBackend();
+
+            Assert.AreEqual(ConnectionState.Connecting, panel.Backend.State);
+            LogAssert.Expect(LogType.Error, new Regex("BrowserPanel:.*WebView init failed"));
+
+            createdWebViews[0].RaiseError("WebView init failed");
+
+            Assert.AreEqual("WebView init failed", panel.Message);
         }
     }
 }

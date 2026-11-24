@@ -52,7 +52,6 @@ namespace XRWebview
         bool started;
         bool activeIsRemote;
         bool appliedRemoteBrowser;
-        bool backendSwitchPending;
         string currentUrl;
 
         internal IBrowserBackend Backend => backend;
@@ -178,7 +177,7 @@ namespace XRWebview
             else if (backend == null || backend.State == ConnectionState.Connecting)
             {
                 startUrl = url;
-                if (backend is OpenWebViewBackend) backend.Navigate(url);
+                currentUrl = url;
             }
         }
 
@@ -227,7 +226,6 @@ namespace XRWebview
         {
             if (!Application.isPlaying || !isActiveAndEnabled) return;
             SetViewport(viewportWidth, viewportHeight);
-            if (started && remoteBrowser != appliedRemoteBrowser) backendSwitchPending = true;
         }
 
         // Sizes the document, its collider and the page-sized elements for the Viewport. Waits for the document's root to exist.
@@ -285,7 +283,6 @@ namespace XRWebview
         {
             started = true;
             appliedRemoteBrowser = remoteBrowser;
-            backendSwitchPending = false;
             ShowMessage(null);
             if (!UseRemoteBrowser)
             {
@@ -308,10 +305,12 @@ namespace XRWebview
         void SwitchBackend()
         {
             appliedRemoteBrowser = remoteBrowser;
-            backendSwitchPending = false;
             if (backend != null && UseRemoteBrowser == activeIsRemote) return;
+            bool hadBack = CanGoBack;
+            bool hadForward = CanGoForward;
             Disconnect();
             PendingStart = StartBackendAsync();
+            if (CanGoBack != hadBack || CanGoForward != hadForward) NavigationChanged?.Invoke();
         }
 
         void StartHeadsetBackend()
@@ -325,7 +324,21 @@ namespace XRWebview
             WireBackend(session);
             session.FrameUpdated += () => { if (backend == session) FrameDecoded?.Invoke(); };
             BackendChanged?.Invoke();
-            session.Navigate(TargetUrl);
+            if (session.IsConnected)
+            {
+                session.Navigate(TargetUrl);
+            }
+            else
+            {
+                Action<ConnectionState> onConnected = null;
+                onConnected = st =>
+                {
+                    if (st != ConnectionState.Connected) return;
+                    session.StateChanged -= onConnected;
+                    if (backend == session) session.Navigate(TargetUrl);
+                };
+                session.StateChanged += onConnected;
+            }
         }
 
         // Creates the Backend for the endpoint and connects it; the page to load is the current URL or the start URL.
@@ -355,7 +368,7 @@ namespace XRWebview
             session.HoverTargetChanged += h => { if (backend == session) Hover = h; };
             session.EditableFocusChanged += focused => { if (backend == session) EditableFocusChanged?.Invoke(focused); };
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
-            session.Error += msg => { if (backend == session && !ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
+            session.Error += msg => { if (backend == session && !ShuttingDown && session.State != ConnectionState.Lost) Fail(msg); };
             session.TitleChanged += t => { if (backend == session) TitleChanged?.Invoke(t); };
             session.UrlChanged += u =>
             {
@@ -381,7 +394,7 @@ namespace XRWebview
         void Update()
         {
             if (layoutDirty) ApplyLayout();
-            if (backendSwitchPending || (started && remoteBrowser != appliedRemoteBrowser)) SwitchBackend();
+            if (started && remoteBrowser != appliedRemoteBrowser) SwitchBackend();
             Pump();
         }
 

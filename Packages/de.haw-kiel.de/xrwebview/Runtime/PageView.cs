@@ -14,7 +14,7 @@ namespace XRWebview
     public sealed class PageView : MonoBehaviour
     {
         public const string ElementName = "page-view";
-        public const string ImageElementName = "page-image";
+        internal const string ImageElementName = "page-image";
 
         [SerializeField] BrowserPanel panel;
         [Tooltip("Page pixels per second at full thumbstick deflection.")]
@@ -127,13 +127,7 @@ namespace XRWebview
             shownTexture = null;
             pageImage.style.backgroundImage = StyleKeyword.None;
             var backend = panel != null ? panel.Backend : null;
-            float scaleY = backend is { IsTextureTopDown: true } ? -1f : 1f;
-            if (shownScaleY != scaleY)
-            {
-                pageImage.style.scale = new Scale(new Vector2(1f, scaleY));
-                shownScaleY = scaleY;
-            }
-            pageImage.MarkDirtyRepaint();
+            ApplyOrientation(backend is { IsTextureTopDown: true });
         }
 
         // The 2x2 placeholder texture lands in UI Toolkit's dynamic atlas, where later Frames do not show: assign the texture after the first Frame.
@@ -153,6 +147,11 @@ namespace XRWebview
                 pageImage.style.backgroundImage = new StyleBackground(Background.FromTexture2D(texture));
                 shownTexture = texture;
             }
+            ApplyOrientation(topDown);
+        }
+
+        void ApplyOrientation(bool topDown)
+        {
             float scaleY = topDown ? -1f : 1f;
             if (shownScaleY != scaleY)
             {

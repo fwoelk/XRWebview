@@ -9,9 +9,6 @@ namespace XRWebview
     {
         Texture Texture { get; }
         bool IsReady { get; }
-        bool CanGoBack { get; }
-        bool CanGoForward { get; }
-        int WebViewDpi { get; set; }
 
         event Action<string> OnPageStarted;
         event Action OnPageLoaded;
@@ -51,13 +48,6 @@ namespace XRWebview
 
         public Texture Texture => view != null ? view.Texture : null;
         public bool IsReady => view != null && view.IsReady;
-        public bool CanGoBack => view != null && view.CanGoBack;
-        public bool CanGoForward => view != null && view.CanGoForward;
-        public int WebViewDpi
-        {
-            get => view != null ? view.WebViewDpi : OpenWebViewBackend.DefaultDpi;
-            set { if (view != null) view.WebViewDpi = value; }
-        }
 
         public event Action<string> OnPageStarted { add => view.OnPageStarted += value; remove => view.OnPageStarted -= value; }
         public event Action OnPageLoaded { add => view.OnPageLoaded += value; remove => view.OnPageLoaded -= value; }
@@ -93,7 +83,7 @@ namespace XRWebview
     /// <summary>
     /// Headset Browser Backend: wraps <see cref="OpenWebView"/> (GPU compositing by default, 250 dpi) behind <see cref="IBrowserBackend"/>.
     /// </summary>
-    public sealed class OpenWebViewBackend : IBrowserBackend
+    internal sealed class OpenWebViewBackend : IBrowserBackend
     {
         public const int DefaultDpi = 250;
 

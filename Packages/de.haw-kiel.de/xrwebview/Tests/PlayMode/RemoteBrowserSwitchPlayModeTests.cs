@@ -18,9 +18,6 @@ namespace XRWebview.Tests
         {
             public Texture Texture { get; set; }
             public bool IsReady { get; set; } = true;
-            public bool CanGoBack { get; set; }
-            public bool CanGoForward { get; set; }
-            public int WebViewDpi { get; set; } = OpenWebViewBackend.DefaultDpi;
 
             public event Action<string> OnPageStarted;
             public event Action OnPageLoaded;
@@ -31,7 +28,7 @@ namespace XRWebview.Tests
             public event Action<bool> OnInputFocusChanged;
             public event Action<WebHoverKind, string> OnHoverChanged;
 
-            public void SetResolution(int width, int height, int dpi) => WebViewDpi = dpi;
+            public void SetResolution(int width, int height, int dpi) { }
             public void LoadUrl(string url) { }
             public void Reload() { }
             public void Back() { }
