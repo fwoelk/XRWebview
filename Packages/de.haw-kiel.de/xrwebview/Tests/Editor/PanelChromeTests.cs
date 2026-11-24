@@ -29,8 +29,13 @@ namespace XRWebview.Tests
         [Test]
         public void Uxml_HasAllElementsOfTheChrome()
         {
-            foreach (var name in new[] { "back", "forward", "reload", "address", "toolbar", "page-view", "status-bar", "status", "message", "message-text", "overlay" })
+            foreach (var name in new[] { "back", "forward", "reload", "address", "toolbar", "page-view", "page-image", "status-bar", "status", "message", "message-text", "overlay" })
                 Assert.IsNotNull(root.Q(name), name);
+
+            var pageView = root.Q("page-view");
+            var pageImage = pageView.Q("page-image");
+            Assert.IsNotNull(pageImage, "page-image must be a child of page-view");
+            Assert.AreEqual(PickingMode.Ignore, pageImage.pickingMode);
         }
 
         [Test]

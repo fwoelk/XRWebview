@@ -7,6 +7,7 @@
         "XRWebview.Cdp",
         "XRWebview",
         "XRWebview.Editor",
+        "OpenWebView",
         "Unity.XR.Interaction.Toolkit",
         "UnityEngine.UI"
     ],

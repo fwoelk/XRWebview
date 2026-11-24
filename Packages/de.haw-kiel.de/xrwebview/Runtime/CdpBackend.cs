@@ -101,6 +101,7 @@ namespace XRWebview
         PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
+        public bool IsTextureTopDown => false;
 
         public bool IsConnected => connected;
         volatile bool connected;

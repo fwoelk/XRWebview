@@ -14,6 +14,7 @@ namespace XRWebview
     public sealed class PageView : MonoBehaviour
     {
         public const string ElementName = "page-view";
+        public const string ImageElementName = "page-image";
 
         [SerializeField] BrowserPanel panel;
         [Tooltip("Page pixels per second at full thumbstick deflection.")]
@@ -22,7 +23,9 @@ namespace XRWebview
 
         PageTouchRouter router;
         VisualElement pageView;
+        VisualElement pageImage;
         Texture shownTexture;
+        float shownScaleY;
         PanelReticle reticle;
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
 
@@ -35,6 +38,7 @@ namespace XRWebview
                 Debug.LogError("PageView: the document has no '" + ElementName + "' element.", this);
                 return;
             }
+            pageImage = pageView.Q<VisualElement>(ImageElementName) ?? pageView;
             pageView.RegisterCallback<PointerDownEvent>(OnDown);
             pageView.RegisterCallback<PointerMoveEvent>(OnMove);
             pageView.RegisterCallback<PointerUpEvent>(OnUp);
@@ -58,9 +62,15 @@ namespace XRWebview
             pageView.UnregisterCallback<PointerCaptureOutEvent>(OnCaptureOut);
             pageView.UnregisterCallback<PointerLeaveEvent>(OnLeave);
             pageView.UnregisterCallback<WheelEvent>(OnWheel);
-            pageView.style.backgroundImage = StyleKeyword.None;
+            if (pageImage != null)
+            {
+                pageImage.style.backgroundImage = StyleKeyword.None;
+                pageImage.style.scale = StyleKeyword.Null;
+            }
+            pageImage = null;
             pageView = null;
             shownTexture = null;
+            shownScaleY = 0f;
         }
 
         Vector2 Uv(Vector3 local) => PanelInputMapping.PageUv(local, pageView.contentRect.size);
@@ -109,14 +119,27 @@ namespace XRWebview
         // The 2x2 placeholder texture lands in UI Toolkit's dynamic atlas, where later Frames do not show: assign the texture after the first Frame.
         void OnFrame()
         {
-            var texture = panel.Backend?.Texture;
-            if (pageView == null || texture == null) return;
+            var backend = panel.Backend;
+            if (backend == null) return;
+            ApplyFrame(backend.Texture, backend.IsTextureTopDown);
+        }
+
+        // Top-down textures (Android WebView buffers) flip vertically on the non-interactive page-image child so page-view's pointer coordinates stay unflipped (ADR 0005).
+        internal void ApplyFrame(Texture2D texture, bool topDown)
+        {
+            if (pageImage == null || texture == null) return;
             if (shownTexture != texture)
             {
-                pageView.style.backgroundImage = new StyleBackground(Background.FromTexture2D(texture));
+                pageImage.style.backgroundImage = new StyleBackground(Background.FromTexture2D(texture));
                 shownTexture = texture;
             }
-            pageView.MarkDirtyRepaint();
+            float scaleY = topDown ? -1f : 1f;
+            if (shownScaleY != scaleY)
+            {
+                pageImage.style.scale = new Scale(new Vector2(1f, scaleY));
+                shownScaleY = scaleY;
+            }
+            pageImage.MarkDirtyRepaint();
         }
 
         void Update()

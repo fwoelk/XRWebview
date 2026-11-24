@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.reidpersson.openwebview": {
+      "version": "https://gitlab.iue.haw-kiel.de/ai/openwebview-unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "0b9ce8a7ecf7ff1b7e1b139df80b1da81d01c938"
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 2,
@@ -258,6 +265,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
+        "com.reidpersson.openwebview": "0.1.0",
         "com.unity.xr.interaction.toolkit": "3.7.0",
         "com.unity.inputsystem": "1.20.1",
         "com.unity.nuget.newtonsoft-json": "3.2.2"
