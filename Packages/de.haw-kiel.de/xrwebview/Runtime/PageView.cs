@@ -47,11 +47,16 @@ namespace XRWebview
             pageView.RegisterCallback<PointerLeaveEvent>(OnLeave);
             pageView.RegisterCallback<WheelEvent>(OnWheel);
             panel.FrameDecoded += OnFrame;
+            panel.BackendChanged += OnBackendChanged;
         }
 
         void OnDisable()
         {
-            if (panel != null) panel.FrameDecoded -= OnFrame;
+            if (panel != null)
+            {
+                panel.FrameDecoded -= OnFrame;
+                panel.BackendChanged -= OnBackendChanged;
+            }
             if (reticle != null) reticle.Hide(this);
             if (panel != null) { panel.PointerOver = false; panel.PointerState = PointerState.Idle; }
             if (pageView == null) return;
@@ -114,6 +119,21 @@ namespace XRWebview
         {
             router.Wheel(e.delta, Time.deltaTime);
             e.StopPropagation();
+        }
+
+        void OnBackendChanged()
+        {
+            if (pageImage == null) return;
+            shownTexture = null;
+            pageImage.style.backgroundImage = StyleKeyword.None;
+            var backend = panel != null ? panel.Backend : null;
+            float scaleY = backend is { IsTextureTopDown: true } ? -1f : 1f;
+            if (shownScaleY != scaleY)
+            {
+                pageImage.style.scale = new Scale(new Vector2(1f, scaleY));
+                shownScaleY = scaleY;
+            }
+            pageImage.MarkDirtyRepaint();
         }
 
         // The 2x2 placeholder texture lands in UI Toolkit's dynamic atlas, where later Frames do not show: assign the texture after the first Frame.

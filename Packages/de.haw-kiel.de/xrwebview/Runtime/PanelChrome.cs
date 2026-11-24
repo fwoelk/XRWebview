@@ -34,6 +34,8 @@ namespace XRWebview
             shownMessage = null;
 #if UNITY_EDITOR || DEBUG
             overlayLabel = root.Q<Label>("overlay");
+            if (overlayLabel != null)
+                overlayLabel.style.display = panel != null && panel.Backend is CdpBackend ? DisplayStyle.Flex : DisplayStyle.None;
 #else
             root.Q("overlay").RemoveFromHierarchy();
 #endif
@@ -62,8 +64,10 @@ namespace XRWebview
             }
             if (overlayLabel != null)
             {
-                SetStatsSource(panel.Backend as CdpBackend);
-                UpdateOverlay(CdpBackend.Now);
+                var cdp = panel.Backend as CdpBackend;
+                SetStatsSource(cdp);
+                overlayLabel.style.display = cdp != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (cdp != null) UpdateOverlay(CdpBackend.Now);
             }
         }
 

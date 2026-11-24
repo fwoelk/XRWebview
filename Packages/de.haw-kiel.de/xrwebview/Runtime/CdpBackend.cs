@@ -423,6 +423,7 @@ namespace XRWebview
         public void Dispose()
         {
             disposed = true;
+            connected = false;
             page?.Dispose();
             if (Application.isPlaying) UnityEngine.Object.Destroy(Texture);
             else UnityEngine.Object.DestroyImmediate(Texture);
