@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace XRWebview
 {
     /// <summary>
-    /// World-space Panel: owns a Backend and follows the requested Viewport at a fixed 720 pixels per meter (ADR 0004). The Frames are shown, and pointer input is taken, by the
+    /// World-space Panel: owns a Backend and follows the requested Viewport at a fixed 1280 pixels per meter (ADR 0004). The Frames are shown, and pointer input is taken, by the
     /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>, <see cref="PanelChrome"/>). This object is not scaled:
     /// the page is <see cref="PageSize"/> meters, centered on it, and the document is laid out to match.
     /// </summary>
@@ -23,13 +23,13 @@ namespace XRWebview
         [Tooltip("In the Editor, launch and use the Editor Chrome instead of the endpoint above. Untick to point the Editor at the start script's Chrome.")]
         [SerializeField] bool useEditorChrome = true;
         [SerializeField] string startUrl = "https://wikipedia.com";
-        [Tooltip("The requested Viewport in page pixels; changing it while running re-lays out the page. The Panel is Viewport / 720 meters.")]
+        [Tooltip("The requested Viewport in page pixels; changing it while running re-lays out the page. The Panel is Viewport / 1280 meters.")]
         [SerializeField] int viewportWidth = 1280;
         [SerializeField] int viewportHeight = 720;
         [Tooltip("Smallest Viewport the Panel accepts. A bigger Viewport costs more JPEG decode time on the Quest (about 10 ms at 1280x720).")]
         [SerializeField] Vector2Int minViewport = new Vector2Int(640, 360);
         [SerializeField] Vector2Int maxViewport = new Vector2Int(1920, 1080);
-        [Tooltip("The child with the UIDocument. It is scaled to 720 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar, whichever are shown.")]
+        [Tooltip("The child with the UIDocument. It is scaled to 1280 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar, whichever are shown.")]
         [SerializeField] Transform document;
         [Tooltip("Show the Toolbar above the page. Untick when the Host app draws its own header; read once when the Panel starts.")]
         [SerializeField] bool showToolbar = true;
@@ -68,7 +68,7 @@ namespace XRWebview
         /// <summary>The error shown over the page, or null.</summary>
         internal string Message { get; private set; }
 
-        /// <summary>The page's size in meters (the Viewport at 720 pixels per meter), centered on this object.</summary>
+        /// <summary>The page's size in meters (the Viewport at 1280 pixels per meter), centered on this object.</summary>
         internal Vector2 PageSize => PanelGeometry.SizeMeters(Viewport);
 
         /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
@@ -94,7 +94,7 @@ namespace XRWebview
 
         /// <summary>
         /// Switches to another Viewport (clamped to the allowed range) while running: Chrome re-lays out the page, the screencast restarts
-        /// and the Panel grows or shrinks at 720 pixels per meter with its top-left corner staying in place.
+        /// and the Panel grows or shrinks at 1280 pixels per meter with its top-left corner staying in place.
         /// </summary>
         internal void SetViewport(int width, int height)
         {
@@ -105,12 +105,12 @@ namespace XRWebview
         }
 
         /// <summary>
-        /// Sets the Panel's height in meters; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
+        /// Sets the Panel's height in meters; the Viewport follows at 1280 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
         /// Viewport's current aspect ratio, so the Panel keeps its shape.
         /// </summary>
         public void SetSize(float heightMeters) => SetSize(new Vector2(heightMeters * viewportWidth / viewportHeight, heightMeters));
 
-        /// <summary>Sets the Panel's width and height in meters independently; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits.</summary>
+        /// <summary>Sets the Panel's width and height in meters independently; the Viewport follows at 1280 pixels per meter (ADR 0004), within the Viewport limits.</summary>
         public void SetSize(Vector2 sizeMeters)
         {
             var v = PanelGeometry.ViewportFor(sizeMeters, minViewport, maxViewport);

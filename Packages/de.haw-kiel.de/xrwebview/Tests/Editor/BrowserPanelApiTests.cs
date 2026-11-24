@@ -202,11 +202,11 @@ namespace XRWebview.Tests
         }
 
         [Test]
-        public void SetSize_DerivesTheViewportAt720PixelsPerMeter_WidthFollowingTheAspect()
+        public void SetSize_DerivesTheViewportAt1280PixelsPerMeter_WidthFollowingTheAspect()
         {
             Assert.AreEqual(new Vector2Int(1280, 720), panel.Viewport);
 
-            panel.SetSize(1.2f); // 864 px high, same 16:9 aspect
+            panel.SetSize(0.675f); // 864 px high, same 16:9 aspect
 
             Assert.AreEqual(new Vector2Int(1536, 864), panel.Viewport);
         }
@@ -222,11 +222,11 @@ namespace XRWebview.Tests
         }
 
         [Test]
-        public void SetSize_WidthAndHeight_SetTheViewportIndependentlyAt720PixelsPerMeter()
+        public void SetSize_WidthAndHeight_SetTheViewportIndependentlyAt1280PixelsPerMeter()
         {
-            panel.SetSize(new Vector2(1.5f, 1f)); // 1080 x 720 px
+            panel.SetSize(new Vector2(1.25f, 0.5625f)); // 1600 x 720 px
 
-            Assert.AreEqual(new Vector2Int(1080, 720), panel.Viewport);
+            Assert.AreEqual(new Vector2Int(1600, 720), panel.Viewport);
         }
 
         [Test]
@@ -248,10 +248,10 @@ namespace XRWebview.Tests
         public void SetSize_ByDefault_MovesThePanelToKeepTheTopLeftCornerInPlace()
         {
             go.transform.position = new Vector3(1f, 2f, 3f);
-            panel.SetSize(1f); // the first size is applied in place
+            panel.SetSize(0.5f); // the first size is applied in place
             var before = go.transform.position;
 
-            panel.SetSize(1.5f);
+            panel.SetSize(0.75f);
 
             Assert.AreNotEqual(before, go.transform.position);
         }
@@ -263,9 +263,9 @@ namespace XRWebview.Tests
             go.transform.position = new Vector3(1f, 2f, 3f);
             go.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
 
-            panel.SetSize(1f);
-            panel.SetSize(1.5f);
-            panel.SetSize(new Vector2(0.8f, 1.2f));
+            panel.SetSize(0.5f);
+            panel.SetSize(0.75f);
+            panel.SetSize(new Vector2(0.8f, 0.6f));
 
             Assert.AreEqual(new Vector3(1f, 2f, 3f), go.transform.position);
             Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(0f, 30f, 0f), go.transform.rotation), 1e-3f);
@@ -277,12 +277,25 @@ namespace XRWebview.Tests
             Connect();
             server.WaitForCount("Emulation.setDeviceMetricsOverride", 1);
 
-            panel.SetSize(1.2f);
+            panel.SetSize(0.675f);
 
             server.WaitForCount("Emulation.setDeviceMetricsOverride", 2);
             var last = server.MessagesOf("Emulation.setDeviceMetricsOverride").Last();
             Assert.AreEqual(1536, (int)last.Params["width"]);
             Assert.AreEqual(864, (int)last.Params["height"]);
+        }
+
+        [Test]
+        public void Prefab_DocumentScaleMatches1280PixelsPerMeter()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Packages/de.haw-kiel.de.xrwebview/Panel/BrowserPanel.prefab");
+            Assert.IsNotNull(prefab);
+            var document = prefab.transform.Find("Document");
+            Assert.IsNotNull(document);
+            float expected = 100f / 1280f;
+            Assert.AreEqual(expected, document.localScale.x, 1e-6f);
+            Assert.AreEqual(expected, document.localScale.y, 1e-6f);
+            Assert.AreEqual(expected, document.localScale.z, 1e-6f);
         }
     }
 }
