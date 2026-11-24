@@ -5,7 +5,7 @@ namespace XRWebview
     /// <summary>The fixed density of the Viewport (ADR 0004) and what follows from it.</summary>
     public static class PanelGeometry
     {
-        public const float PixelsPerMeter = 720f;
+        public const float PixelsPerMeter = 1280f;
 
         /// <summary>Viewport pixels for a requested size in meters, rounded and clamped to <paramref name="min"/>..<paramref name="max"/> per axis.</summary>
         public static Vector2Int ViewportFor(Vector2 sizeMeters, Vector2Int min, Vector2Int max) => new Vector2Int(

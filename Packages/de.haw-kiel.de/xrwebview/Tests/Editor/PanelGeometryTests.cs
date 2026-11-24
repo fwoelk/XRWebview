@@ -10,16 +10,16 @@ namespace XRWebview.Tests
         static readonly Vector2Int Max = new Vector2Int(1920, 1080);
 
         [Test]
-        public void ViewportFor_UsesTheFixedDensityOf720PixelsPerMeter()
+        public void ViewportFor_UsesTheFixedDensityOf1280PixelsPerMeter()
         {
-            Assert.AreEqual(new Vector2Int(1280, 720), PanelGeometry.ViewportFor(new Vector2(1280f / 720f, 1f), Min, Max));
-            Assert.AreEqual(new Vector2Int(1008, 576), PanelGeometry.ViewportFor(new Vector2(1.4f, 0.8f), Min, Max));
+            Assert.AreEqual(new Vector2Int(1280, 720), PanelGeometry.ViewportFor(new Vector2(1f, 0.5625f), Min, Max));
+            Assert.AreEqual(new Vector2Int(1600, 960), PanelGeometry.ViewportFor(new Vector2(1.25f, 0.75f), Min, Max));
         }
 
         [Test]
         public void ViewportFor_RoundsToWholePixels()
         {
-            Assert.AreEqual(new Vector2Int(1000, 500), PanelGeometry.ViewportFor(new Vector2(1.3889f, 0.6944f), Min, Max));
+            Assert.AreEqual(new Vector2Int(1000, 500), PanelGeometry.ViewportFor(new Vector2(0.7815f, 0.3904f), Min, Max));
         }
 
         [Test]
@@ -30,9 +30,9 @@ namespace XRWebview.Tests
         }
 
         [Test]
-        public void SizeMeters_IsViewportAt720PixelsPerMeter()
+        public void SizeMeters_IsViewportAt1280PixelsPerMeter()
         {
-            Assert.AreEqual(new Vector2(2f, 1f), PanelGeometry.SizeMeters(new Vector2Int(1440, 720)));
+            Assert.AreEqual(new Vector2(1f, 0.5625f), PanelGeometry.SizeMeters(new Vector2Int(1280, 720)));
         }
 
         [Test]
@@ -61,8 +61,8 @@ namespace XRWebview.Tests
         // The document is the page plus the bars; the page must stay at the Panel's origin, so the document moves toward the bar that is shown.
         [TestCase(56f, 56f, 0f)]
         [TestCase(0f, 0f, 0f)]
-        [TestCase(56f, 0f, 28f / 720f)] // Toolbar only: the document's center is above the page's, so the document moves up
-        [TestCase(0f, 56f, -28f / 720f)] // Status Bar only: it moves down
+        [TestCase(56f, 0f, 28f / 1280f)] // Toolbar only: the document's center is above the page's, so the document moves up
+        [TestCase(0f, 56f, -28f / 1280f)] // Status Bar only: it moves down
         public void DocumentOffsetMeters_KeepsThePageCentered(float topBar, float bottomBar, float expected)
         {
             Assert.AreEqual(expected, PanelGeometry.DocumentOffsetMeters(topBar, bottomBar), 1e-6f);
