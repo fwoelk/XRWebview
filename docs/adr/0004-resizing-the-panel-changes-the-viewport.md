@@ -10,6 +10,8 @@ Amended for #29: the Panel no longer has a Resize handle of its own. Moving and 
 
 Amended for #51: the Panel's transform always sits at the center of the page, whichever of the Toolbar and Status Bar are shown. A bar that is left out only shrinks the surface: a one-sided bar shifts the UI document (and its collider) away from the transform, never the transform away from the page. A Host app that owns the pose (`hostOwnsPose`) gets no `PanelPlacement`, and resizing never moves the transform.
 
+Amended for #49: the Remote Browser renders at `deviceScaleFactor = 1.5` (and JPEG quality 90), dividing the CSS layout size by 1.5 (853×480 CSS pixels for a 1280×720 Frame) while keeping Frame and texture dimensions at 1280 pixels per meter — matching the Headset Browser's 250 dpi (`dpr = 1.5625`, ADR 0005) so text renders at consistent physical size and glyph sharpness on both Backends.
+
 ## Consequences
 
 - A resize needs a new `Emulation.setDeviceMetricsOverride`, a screencast restart and a texture reallocation, so it is too heavy to repeat many times per second.

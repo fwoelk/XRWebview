@@ -59,10 +59,13 @@ namespace XRWebview.Tests
             while (DateTime.UtcNow < end) { backend.Pump(); Thread.Sleep(10); }
         }
 
+        // Default Viewport is 1280x720 @ 1.5 dpr = 853x480 CSS pixels.
+        static Vector2 Uv(float cssX, float cssY) => new Vector2(cssX / 853f, 1f - cssY / 480f);
+
         [Test]
         public void WheelScroll_MovesThePageUnderTheStillPointer()
         {
-            var uv = new Vector2(200f / 1280f, 1f - 125f / 720f); // on the top link
+            var uv = Uv(200f, 125f); // on the top link
             backend.PointerMove(uv);
             WaitPumped(() => hovers.Count == 1 && hovers[0].Link == "https://example.com/top");
 
@@ -71,17 +74,16 @@ namespace XRWebview.Tests
         }
 
         const string TapPage = @"<!doctype html><html><body style='margin:0;height:5000px'>
-<input type='text' style='position:absolute;left:100px;top:700px;width:300px;height:40px;box-sizing:border-box'>
+<input type='text' style='position:absolute;left:100px;top:450px;width:300px;height:40px;box-sizing:border-box'>
 </body></html>";
 
         // A touch drag scrolls the page by the finger distance minus Chrome's touch slop (about 15 px, measured with scripts outside the
-        // Editor: #36). After a 600 px drag the text field at page y 700 to 740 is at screen y 100 to 140 minus the slop: a tap at y 125 focuses
-        // it when the scroll was 575 to 615 px.
+        // Editor: #36). After a 350 CSS px drag the text field at page y 450 to 490 is at screen y 100 to 140 minus the slop: a tap at y 125
+        // focuses it when the scroll was 325 to 365 px.
         [Test]
         public void TouchDrag_ScrollsThePage_ByTheFingerDistanceMinusTheTouchSlop()
         {
-            const float dragPixels = 600f, stepPixels = 20f, x = 600f, startY = 650f;
-            Vector2 Uv(float px, float py) => new Vector2(px / 1280f, 1f - py / 720f);
+            const float dragPixels = 350f, stepPixels = 14f, x = 400f, startY = 440f;
             bool focused = false;
             backend.EditableFocusChanged += editable => focused |= editable;
             loaded = false;

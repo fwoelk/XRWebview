@@ -15,7 +15,9 @@ namespace XRWebview
     {
         public int ViewportWidth = 1280;
         public int ViewportHeight = 720;
-        public int JpegQuality = 70;
+        public int JpegQuality = 90;
+        /// <summary>Device pixel ratio passed to Chrome; CSS viewport is divided by this while screencast frames stay at Viewport pixels.</summary>
+        public float DeviceScaleFactor = 1.5f;
         /// <summary>Pause between attempts to re-establish a lost connection.</summary>
         public int ReconnectIntervalMs = 3000;
     }
@@ -87,14 +89,18 @@ namespace XRWebview
         {
             this.endpoint = endpoint.TrimEnd('/');
             this.options = options ?? new BackendOptions();
+            deviceScaleFactor = this.options.DeviceScaleFactor > 0f ? this.options.DeviceScaleFactor : 1f;
             viewportWidth = this.options.ViewportWidth;
             viewportHeight = this.options.ViewportHeight;
             Texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         }
 
         readonly BackendOptions options;
+        readonly float deviceScaleFactor;
         // The requested Viewport: the single source of truth, re-applied on every (re)connect.
         volatile int viewportWidth, viewportHeight;
+
+        int CssSize(int physical) => Math.Max(1, Mathf.RoundToInt(physical / deviceScaleFactor));
         readonly SemaphoreSlim viewportLock = new SemaphoreSlim(1, 1);
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
         sealed class PendingFrame { public byte[] Data; public double ReceivedAt; public double MovedAt = double.NaN; public int Seq; }
@@ -391,9 +397,9 @@ namespace XRWebview
                     h = viewportHeight;
                     await client.SendAsync("Emulation.setDeviceMetricsOverride", new JObject
                     {
-                        ["width"] = w,
-                        ["height"] = h,
-                        ["deviceScaleFactor"] = 1,
+                        ["width"] = CssSize(w),
+                        ["height"] = CssSize(h),
+                        ["deviceScaleFactor"] = deviceScaleFactor,
                         ["mobile"] = false,
                     }).ConfigureAwait(false);
                     if (restartScreencast) await client.SendAsync("Page.stopScreencast").ConfigureAwait(false);
@@ -477,11 +483,14 @@ namespace XRWebview
             catch (Exception e) { ReportFailure(e); }
         }
 
+        double CssX(float u) => u * CssSize(viewportWidth);
+        double CssY(float v) => (1 - v) * CssSize(viewportHeight);
+
         JObject MouseEvent(string type, Vector2 uv) => new JObject
         {
             ["type"] = type,
-            ["x"] = uv.x * viewportWidth,
-            ["y"] = (1 - uv.y) * viewportHeight,
+            ["x"] = CssX(uv.x),
+            ["y"] = CssY(uv.y),
         };
 
         public void PointerMove(Vector2 uv)
@@ -515,7 +524,7 @@ namespace XRWebview
             Trace?.Invoke($"touch type={type} sent={Seconds(EpochNow)}");
             var points = new JArray();
             if (type != "touchEnd")
-                points.Add(new JObject { ["x"] = uv.x * viewportWidth, ["y"] = (1 - uv.y) * viewportHeight, ["id"] = 0 });
+                points.Add(new JObject { ["x"] = CssX(uv.x), ["y"] = CssY(uv.y), ["id"] = 0 });
             var e = new JObject { ["type"] = type, ["touchPoints"] = points };
             _ = Observe(page.SendAsync("Input.dispatchTouchEvent", e));
         }

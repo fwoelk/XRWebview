@@ -279,10 +279,13 @@ namespace XRWebview.Tests
 
             panel.SetSize(0.675f);
 
-            server.WaitForCount("Emulation.setDeviceMetricsOverride", 2);
+            server.WaitForCount("Page.startScreencast", 2);
             var last = server.MessagesOf("Emulation.setDeviceMetricsOverride").Last();
-            Assert.AreEqual(1536, (int)last.Params["width"]);
-            Assert.AreEqual(864, (int)last.Params["height"]);
+            Assert.AreEqual(1024, (int)last.Params["width"]);
+            Assert.AreEqual(576, (int)last.Params["height"]);
+            var lastCast = server.MessagesOf("Page.startScreencast").Last();
+            Assert.AreEqual(1536, (int)lastCast.Params["maxWidth"]);
+            Assert.AreEqual(864, (int)lastCast.Params["maxHeight"]);
         }
 
         [Test]

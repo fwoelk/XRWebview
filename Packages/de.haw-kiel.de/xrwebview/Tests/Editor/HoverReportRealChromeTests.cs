@@ -60,8 +60,8 @@ namespace XRWebview.Tests
             }
         }
 
-        // Centre of a 1280x720 Viewport box starting at (x, y), as Panel texture coordinates.
-        static Vector2 Uv(float x, float y) => new Vector2((x + 100f) / 1280f, 1f - (y + 25f) / 720f);
+        // Centre of a CSS-pixel box starting at (x, y) in the default 1280x720 @ 1.5 dpr (853x480 CSS px) Viewport, as Panel texture coordinates.
+        static Vector2 Uv(float x, float y) => new Vector2((x + 100f) / 853f, 1f - (y + 25f) / 480f);
 
         // A tap as the Panel sends it: touch events.
         void Tap(Vector2 uv)

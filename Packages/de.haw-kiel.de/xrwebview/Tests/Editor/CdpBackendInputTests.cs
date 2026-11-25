@@ -15,7 +15,7 @@ namespace XRWebview.Tests
         public void SetUp()
         {
             server = new FakeCdpServer("page");
-            backend = new CdpBackend(server.Endpoint, new BackendOptions { ViewportWidth = 1000, ViewportHeight = 500 });
+            backend = new CdpBackend(server.Endpoint, new BackendOptions { ViewportWidth = 1000, ViewportHeight = 500, DeviceScaleFactor = 1f });
             if (!backend.ConnectAsync().Wait(5000)) Assert.Fail("Timed out");
         }
 
@@ -35,6 +35,25 @@ namespace XRWebview.Tests
             Assert.AreEqual("mouseMoved", (string)m.Params["type"]);
             Assert.AreEqual(250.0, (double)m.Params["x"], 0.01);
             Assert.AreEqual(100.0, (double)m.Params["y"], 0.01);
+        }
+
+        [Test]
+        public void PointerAndTouch_WithDeviceScaleFactor_MapUvToCssViewportPixels()
+        {
+            using var scaledServer = new FakeCdpServer("page");
+            using var scaledBackend = new CdpBackend(scaledServer.Endpoint, new BackendOptions { ViewportWidth = 1200, ViewportHeight = 600, DeviceScaleFactor = 1.5f });
+            if (!scaledBackend.ConnectAsync().Wait(5000)) Assert.Fail("Timed out");
+
+            scaledBackend.PointerMove(new Vector2(0.25f, 0.8f));
+            var move = scaledServer.WaitForMessage("Input.dispatchMouseEvent");
+            Assert.AreEqual(200.0, (double)move.Params["x"], 0.01);
+            Assert.AreEqual(80.0, (double)move.Params["y"], 0.01);
+
+            scaledBackend.TouchDown(new Vector2(0.25f, 0.8f));
+            var touch = scaledServer.WaitForMessage("Input.dispatchTouchEvent");
+            var point = ((JArray)touch.Params["touchPoints"])[0];
+            Assert.AreEqual(200.0, (double)point["x"], 0.01);
+            Assert.AreEqual(80.0, (double)point["y"], 0.01);
         }
 
         [Test]

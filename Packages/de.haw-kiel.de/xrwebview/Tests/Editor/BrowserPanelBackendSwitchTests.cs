@@ -158,8 +158,11 @@ namespace XRWebview.Tests
             Assert.IsTrue(headsetView.Disposed, "previous Headset Browser backend must be disposed");
             Assert.IsInstanceOf<CdpBackend>(panel.Backend);
             var metrics = server.WaitForMessage("Emulation.setDeviceMetricsOverride");
-            Assert.AreEqual(1600, (int)metrics.Params["width"]);
-            Assert.AreEqual(720, (int)metrics.Params["height"]);
+            Assert.AreEqual(1067, (int)metrics.Params["width"]);
+            Assert.AreEqual(480, (int)metrics.Params["height"]);
+            var cast = server.WaitForMessage("Page.startScreencast");
+            Assert.AreEqual(1600, (int)cast.Params["maxWidth"]);
+            Assert.AreEqual(720, (int)cast.Params["maxHeight"]);
             var nav = server.WaitForMessage("Page.navigate");
             Assert.AreEqual("https://example.com/article", (string)nav.Params["url"]);
         }

@@ -94,12 +94,12 @@ namespace XRWebview.Tests
             Connect("page");
 
             var vp = server.WaitForMessage("Emulation.setDeviceMetricsOverride");
-            Assert.AreEqual(1280, (int)vp.Params["width"]);
-            Assert.AreEqual(720, (int)vp.Params["height"]);
-            Assert.AreEqual(1, (int)vp.Params["deviceScaleFactor"]);
+            Assert.AreEqual(853, (int)vp.Params["width"]);
+            Assert.AreEqual(480, (int)vp.Params["height"]);
+            Assert.AreEqual(1.5, (double)vp.Params["deviceScaleFactor"], 1e-6);
             var sc = server.WaitForMessage("Page.startScreencast");
             Assert.AreEqual("jpeg", (string)sc.Params["format"]);
-            Assert.AreEqual(70, (int)sc.Params["quality"]);
+            Assert.AreEqual(90, (int)sc.Params["quality"]);
             Assert.AreEqual(1, (int)sc.Params["everyNthFrame"]);
             Assert.AreEqual(1280, (int)sc.Params["maxWidth"]);
             Assert.AreEqual(720, (int)sc.Params["maxHeight"]);
@@ -108,11 +108,12 @@ namespace XRWebview.Tests
         [Test]
         public void Connect_UsesConfiguredViewportAndQuality()
         {
-            Connect(new BackendOptions { ViewportWidth = 800, ViewportHeight = 600, JpegQuality = 40 }, "page");
+            Connect(new BackendOptions { ViewportWidth = 800, ViewportHeight = 600, JpegQuality = 40, DeviceScaleFactor = 2f }, "page");
 
             var vp = server.WaitForMessage("Emulation.setDeviceMetricsOverride");
-            Assert.AreEqual(800, (int)vp.Params["width"]);
-            Assert.AreEqual(600, (int)vp.Params["height"]);
+            Assert.AreEqual(400, (int)vp.Params["width"]);
+            Assert.AreEqual(300, (int)vp.Params["height"]);
+            Assert.AreEqual(2.0, (double)vp.Params["deviceScaleFactor"], 1e-6);
             var sc = server.WaitForMessage("Page.startScreencast");
             Assert.AreEqual(40, (int)sc.Params["quality"]);
             Assert.AreEqual(800, (int)sc.Params["maxWidth"]);

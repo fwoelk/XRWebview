@@ -189,8 +189,8 @@ namespace XRWebview.Tests
             server.WaitForCount("Emulation.setDeviceMetricsOverride", 2);
             server.WaitForCount("Page.startScreencast", 2);
             var vp = server.MessagesOf("Emulation.setDeviceMetricsOverride")[1].Params;
-            Assert.AreEqual(1600, (int)vp["width"]);
-            Assert.AreEqual(900, (int)vp["height"]);
+            Assert.AreEqual(1067, (int)vp["width"]);
+            Assert.AreEqual(600, (int)vp["height"]);
             var sc = server.MessagesOf("Page.startScreencast")[1].Params;
             Assert.AreEqual(1600, (int)sc["maxWidth"]);
             Assert.AreEqual(900, (int)sc["maxHeight"]);
@@ -209,8 +209,8 @@ namespace XRWebview.Tests
             backend.PointerMove(new UnityEngine.Vector2(0.5f, 0.5f));
 
             var move = server.WaitForMessage("Input.dispatchMouseEvent");
-            Assert.AreEqual(500, (double)move.Params["x"], 1e-6);
-            Assert.AreEqual(250, (double)move.Params["y"], 1e-6);
+            Assert.AreEqual(333.5, (double)move.Params["x"], 1e-6);
+            Assert.AreEqual(166.5, (double)move.Params["y"], 1e-6);
         }
 
         [Test]
@@ -224,8 +224,8 @@ namespace XRWebview.Tests
             WaitPumped(() => states.Count >= 3);
 
             var metrics = server.MessagesOf("Emulation.setDeviceMetricsOverride");
-            Assert.AreEqual(1600, (int)metrics[metrics.Count - 1].Params["width"]);
-            Assert.AreEqual(900, (int)metrics[metrics.Count - 1].Params["height"]);
+            Assert.AreEqual(1067, (int)metrics[metrics.Count - 1].Params["width"]);
+            Assert.AreEqual(600, (int)metrics[metrics.Count - 1].Params["height"]);
             var casts = server.MessagesOf("Page.startScreencast");
             Assert.AreEqual(1600, (int)casts[casts.Count - 1].Params["maxWidth"]);
         }
@@ -241,7 +241,7 @@ namespace XRWebview.Tests
             WaitPumped(() => states.Count >= 3);
 
             var metrics = server.MessagesOf("Emulation.setDeviceMetricsOverride");
-            Assert.AreEqual(800, (int)metrics[metrics.Count - 1].Params["width"]);
+            Assert.AreEqual(533, (int)metrics[metrics.Count - 1].Params["width"]);
         }
     }
 }
