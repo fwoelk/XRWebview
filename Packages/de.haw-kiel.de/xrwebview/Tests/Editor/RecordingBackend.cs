@@ -10,7 +10,8 @@ namespace XRWebview.Tests
     {
         public readonly List<string> Calls = new List<string>();
 
-        public Texture2D Texture => null;
+        public Texture2D Texture { get; set; }
+        public bool IsTextureTopDown { get; set; }
         public bool IsConnected { get; set; } = true;
         public ConnectionState State { get; set; } = ConnectionState.Connected;
         public bool IsLoading { get; set; }
@@ -40,6 +41,7 @@ namespace XRWebview.Tests
         public void Scroll(Vector2 uv, Vector2 delta) => Calls.Add($"scroll {uv.x:0.##},{uv.y:0.##} {delta.x + 0f:0.##},{delta.y + 0f:0.##}");
         public void InsertText(string text) { }
         public void Key(BrowserKey key) { }
+        public void Pump() { }
         public void Dispose() { }
     }
 }

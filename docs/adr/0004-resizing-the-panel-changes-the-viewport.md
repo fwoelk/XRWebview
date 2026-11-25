@@ -4,7 +4,7 @@ status: accepted
 
 # Resizing the Panel changes the Viewport at a fixed pixel density
 
-When the Host app (or this repo's demo scene) sets the Panel's size, width and height change independently, and the Viewport follows at a fixed density of 720 pixels per meter (1280×720 on a 1.78×1 m Panel). Text and controls keep their physical size and the page lays out into more or fewer pixels, as when resizing a desktop browser window. The requested Viewport is the single source of truth: the Backend re-applies it on every (re)connect and the Panel size follows it. See #27 and #38.
+When the Host app (or this repo's demo scene) sets the Panel's size, width and height change independently, and the Viewport follows at a fixed density of 1280 pixels per meter (1280×720 on a 1.0×0.5625 m Panel; raised from 720 pixels per meter in #52 so a 1 m Panel at 1 m viewing distance delivers ~24.1 pixels per degree, matching the Quest 3 display's ~23 pixels per degree). Text and controls keep their physical size and the page lays out into more or fewer pixels, as when resizing a desktop browser window. The requested Viewport is the single source of truth: the Backend re-applies it on every (re)connect and the Panel size follows it. See #27, #38 and #52.
 
 Amended for #29: the Panel no longer has a Resize handle of its own. Moving and sizing belong to the Host app (for XR Claw, a Workspace item with its own Title bar and Grab handle), which sets the size from code.
 

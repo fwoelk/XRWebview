@@ -36,13 +36,29 @@
     overflow: hidden;
 }
 
+#page-image {
+    width: 100%;
+    height: 100%;
+}
+
 #status {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
     font-size: 24px;
     color: white;
 }
 
 #status.status-lost { color: rgb(255, 153, 77); }
 #status.status-loading { color: rgb(128, 230, 255); }
+
+#backend {
+    flex-shrink: 0;
+    margin-left: 12px;
+    font-size: 22px;
+    color: rgb(170, 178, 194);
+    -unity-text-align: middle-right;
+}
 
 #message {
     display: none;

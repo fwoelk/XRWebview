@@ -13,12 +13,12 @@ public sealed class PanelSizeStickDemo : MonoBehaviour
     const float MetersPerSecond = 0.6f;
     const float ApplyInterval = 0.25f;
 
-    static readonly Vector2 MinMeters = new Vector2(640f, 360f) / 720f;
-    static readonly Vector2 MaxMeters = new Vector2(1920f, 1080f) / 720f;
+    static readonly Vector2 MinMeters = new Vector2(640f, 360f) / PanelGeometry.PixelsPerMeter;
+    static readonly Vector2 MaxMeters = new Vector2(1920f, 1080f) / PanelGeometry.PixelsPerMeter;
 
     BrowserPanel panel;
     InputAction stick;
-    Vector2 sizeMeters = new Vector2(1280f, 720f) / 720f;
+    Vector2 sizeMeters = new Vector2(1280f, 720f) / PanelGeometry.PixelsPerMeter;
     float lastApplied;
     bool dirty;
 

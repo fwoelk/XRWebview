@@ -13,11 +13,14 @@
         ScrollView is hovered, and it must reach the page. PageView stops the WheelEvent so the ScrollView never handles it.
     -->
     <ui:ScrollView name="page-scroll" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Hidden">
-        <!-- The page view: Viewport size in document pixels. PageView shows the Backend texture here and takes the tracked pointer events. -->
-        <ui:VisualElement name="page-view" />
+        <!-- The page view: Viewport size in document pixels. PageView draws the Backend texture on page-image and takes the tracked pointer events here. -->
+        <ui:VisualElement name="page-view">
+            <ui:VisualElement name="page-image" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:ScrollView>
     <ui:VisualElement name="status-bar" class="bar">
         <ui:Label name="status" />
+        <ui:Label name="backend" />
     </ui:VisualElement>
     <!-- Over the page view. Neither takes pointer events, so the page below keeps hover and touch. -->
     <ui:VisualElement name="message" picking-mode="Ignore">

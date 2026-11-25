@@ -34,6 +34,7 @@ namespace XRWebview.Tests
         WebSocket pageSocket;
         readonly Dictionary<string, JObject> replies = new Dictionary<string, JObject>();
         readonly Dictionary<string, string> errorReplies = new Dictionary<string, string>();
+        TaskCompletionSource<bool> connectGate;
         int createdCount;
 
         public string Endpoint { get; }
@@ -57,9 +58,20 @@ namespace XRWebview.Tests
 
         public void Dispose()
         {
+            ReleaseConnect();
             cts.Cancel();
             lock (gate) foreach (var s in sockets) s.Abort();
             listener.Stop();
+        }
+
+        /// <summary>Holds incoming HTTP requests until <see cref="ReleaseConnect"/> is called, so tests can observe the Connecting state.</summary>
+        public void HoldConnect() { lock (gate) connectGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); }
+
+        public void ReleaseConnect()
+        {
+            TaskCompletionSource<bool> tcs;
+            lock (gate) { tcs = connectGate; connectGate = null; }
+            tcs?.TrySetResult(true);
         }
 
         /// <summary>Makes the fake answer <paramref name="method"/> with this result instead of an empty one.</summary>
@@ -171,6 +183,10 @@ namespace XRWebview.Tests
                         await Serve(ws, path).ConfigureAwait(false);
                         return;
                     }
+
+                    Task wait;
+                    lock (gate) wait = connectGate?.Task;
+                    if (wait != null) await wait.ConfigureAwait(false);
 
                     JToken body = null;
                     lock (gate)

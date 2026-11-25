@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.reidpersson.openwebview": "https://gitlab.iue.haw-kiel.de/ai/openwebview-unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0",
     "com.unity.collab-proxy": "2.14.0",
     "com.unity.ide.rider": "3.1.0",
     "com.unity.ide.visualstudio": "2.0.28",

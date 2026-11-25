@@ -9,7 +9,8 @@
         "Unity.XR.Interaction.Toolkit",
         "Unity.XR.CoreUtils",
         "XRWebview",
-        "XRWebview.Cdp"
+        "XRWebview.Cdp",
+        "OpenWebView"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

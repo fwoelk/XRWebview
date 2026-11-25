@@ -10,6 +10,9 @@ namespace XRWebview
     {
         Texture2D Texture { get; }
 
+        /// <summary>True when <see cref="Texture"/> has row 0 at the top (e.g. Android WebView buffers) and must be flipped vertically for upright display.</summary>
+        bool IsTextureTopDown { get; }
+
         /// <summary>False once the connection to the Remote Browser is lost. There is no automatic reconnect; commands then throw <see cref="InvalidOperationException"/>.</summary>
         bool IsConnected { get; }
 
@@ -60,5 +63,8 @@ namespace XRWebview
         void Scroll(Vector2 uv, Vector2 delta);
         void InsertText(string text);
         void Key(BrowserKey key);
+
+        /// <summary>Main-thread tick: dispatches queued events, updates readiness and refreshes <see cref="Texture"/>.</summary>
+        void Pump();
     }
 }

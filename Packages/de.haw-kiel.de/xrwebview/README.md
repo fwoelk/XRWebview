@@ -1,23 +1,29 @@
 # XR Webview
 
-A remote Chrome (via the Chrome DevTools Protocol) mirrored into a world-space Panel for XR.
+A world-space browser Panel for XR. On a Meta Quest 3 headset it runs the Headset Browser (Android WebView via `com.reidpersson.openwebview`) by default, with a `remoteBrowser` switch to mirror a desktop Chrome over the Chrome DevTools Protocol (CDP). In Unity Editor Play Mode on macOS it always uses the Remote Browser.
 
 ## Prerequisites
 
 - Unity 6000.6 with URP
 - OpenXR (Meta Quest feature group for a headset build)
 - An XR Interaction Toolkit 3.x rig in the scene (not added by this package)
-- Cable mode: Chrome runs on the laptop, the headset reaches it through `adb reverse` over USB
+- Host app `Packages/manifest.json`: add `com.reidpersson.openwebview` by git URL (UPM does not resolve transitive git URLs):
+  ```json
+  "com.reidpersson.openwebview": "https://gitlab.iue.haw-kiel.de/ai/openwebview-unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0"
+  ```
+- Remote Browser in Cable mode (optional, when `remoteBrowser` is ticked on the headset): Chrome runs on the laptop, the headset reaches it through `adb reverse` over USB
 
 ## Steps
 
-1. Add the package by git URL in the Package Manager, pinned to a commit: `<repo-url>?path=/Packages/de.haw-kiel.de/xrwebview#<commit>`.
+1. Add both `com.reidpersson.openwebview` (see Prerequisites) and this package by git URL in the Package Manager, pinned to a commit: `<repo-url>?path=/Packages/de.haw-kiel.de/xrwebview#<commit>`.
 2. Drop the prefab `BrowserPanel` (in the package under `Panel/`) into the scene.
 3. Run the menu command `Tools > XR Webview > Set Up Scene`. It adds an EventSystem, the XR UI Toolkit Manager and the Panel Input Configuration when missing; running it again adds nothing.
-4. Set the endpoint on the Panel (default `http://127.0.0.1:9222`). In the Editor, the Panel launches its own headless Chrome unless `useEditorChrome` is unticked.
-   From code, the Panel's public API is `Navigate(url)`, `GoBack()`, `GoForward()`, `Reload()`, `CanGoBack`, `CanGoForward`, `SetSize(heightMeters)` or `SetSize(Vector2 sizeMeters)` (the Viewport follows at 720 px/m) and the events `TitleChanged`, `UrlChanged`, `StateChanged` and `NavigationChanged` (raised when `CanGoBack` or `CanGoForward` changes, to grey a Host app's own buttons).
-   A Host app that draws its own header and owns the pose sets, on the Panel (Inspector or prefab): `showToolbar` and `showStatusBar` (both default on; with both off the Panel is exactly the page, the Viewport at 720 px/m) and `hostOwnsPose` (default off; no placement in front of the head, and resizing leaves the transform alone). They are read when the Panel starts. The Panel's transform stays at the center of the page whichever bars are shown. `StateChanged` still reports a lost connection when the Status Bar is hidden.
-5. For a headset, run the start script in Cable mode with the headset attached: `start-remote-browser.sh` (override `ADB` if needed). In a Host app it is at `Library/PackageCache/de.haw-kiel.de.xrwebview@*/Scripts~/start-remote-browser.sh`; for an embedded or local package, under `Scripts~/` in the package folder.
+4. Configure the Panel:
+   - `remoteBrowser` (Inspector, default off) / `RemoteBrowser` (code): on the headset, `false` runs the Headset Browser and `true` runs the Remote Browser (CDP). In the Unity Editor, Play Mode always uses the Remote Browser regardless of this flag (launching its own headless Chrome unless `useEditorChrome` is unticked). Toggling `RemoteBrowser` while running tears down the active Backend, starts the other at the current Viewport, and navigates to the current page address (or `startUrl` if no page has loaded yet).
+   - `endpoint` (default `http://127.0.0.1:9222`): HTTP debug endpoint used by the Remote Browser.
+   - From code, the Panel's public API is `Navigate(url)`, `GoBack()`, `GoForward()`, `Reload()`, `CanGoBack`, `CanGoForward`, `RemoteBrowser`, `SetSize(heightMeters)` or `SetSize(Vector2 sizeMeters)` (the Viewport follows at 1280 px/m) and the events `TitleChanged`, `UrlChanged`, `StateChanged` and `NavigationChanged` (raised when `CanGoBack` or `CanGoForward` changes, to grey a Host app's own buttons).
+   - A Host app that draws its own header and owns the pose sets, on the Panel (Inspector or prefab): `showToolbar` and `showStatusBar` (both default on; with both off the Panel is exactly the page, the Viewport at 1280 px/m) and `hostOwnsPose` (default off; no placement in front of the head, and resizing leaves the transform alone). They are read when the Panel starts. The Panel's transform stays at the center of the page whichever bars are shown. `StateChanged` still reports a lost connection when the Status Bar is hidden.
+5. For the Remote Browser on a headset (`remoteBrowser = true`), run the start script in Cable mode with the headset attached: `start-remote-browser.sh` (override `ADB` if needed). In a Host app it is at `Library/PackageCache/de.haw-kiel.de.xrwebview@*/Scripts~/start-remote-browser.sh`; for an embedded or local package, under `Scripts~/` in the package folder.
 
 ## Optional: Spatial Keyboard
 

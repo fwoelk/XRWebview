@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace XRWebview
 {
     /// <summary>
-    /// World-space Panel: owns a Backend and follows the requested Viewport at a fixed 720 pixels per meter (ADR 0004). The Frames are shown, and pointer input is taken, by the
+    /// World-space Panel: owns a Backend and follows the requested Viewport at a fixed 1280 pixels per meter (ADR 0004). The Frames are shown, and pointer input is taken, by the
     /// UI Toolkit document in the child <see cref="document"/> (<see cref="PageView"/>, <see cref="PanelChrome"/>). This object is not scaled:
     /// the page is <see cref="PageSize"/> meters, centered on it, and the document is laid out to match.
     /// </summary>
@@ -18,18 +18,26 @@ namespace XRWebview
         /// <summary>Editor-only seam: set while play mode is ending, so the expected loss of the Remote Browser is not reported as an error.</summary>
         internal static bool ShuttingDown;
 
+        /// <summary>Test seam: overrides whether the Panel considers itself on a headset (where <see cref="RemoteBrowser"/> false selects the Headset Browser).</summary>
+        internal static bool? HeadsetPlatformOverride;
+
+        /// <summary>Test seam: supplies a custom <see cref="IHeadsetWebView"/> for <see cref="OpenWebViewBackend"/>.</summary>
+        internal static Func<Transform, IHeadsetWebView> HeadsetWebViewFactory;
+
+        [Tooltip("On the headset, unticked uses the Headset Browser (Android WebView) and ticked uses the Remote Browser (CDP). In the Editor, Play Mode always uses the Remote Browser.")]
+        [SerializeField] bool remoteBrowser;
         [Tooltip("HTTP debug endpoint of the Remote Browser. On a device this is reached through `adb reverse` (Scripts~/start-remote-browser.sh in the package).")]
         [SerializeField] string endpoint = "http://127.0.0.1:9222";
         [Tooltip("In the Editor, launch and use the Editor Chrome instead of the endpoint above. Untick to point the Editor at the start script's Chrome.")]
         [SerializeField] bool useEditorChrome = true;
         [SerializeField] string startUrl = "https://wikipedia.com";
-        [Tooltip("The requested Viewport in page pixels; changing it while running re-lays out the page. The Panel is Viewport / 720 meters.")]
+        [Tooltip("The requested Viewport in page pixels; changing it while running re-lays out the page. The Panel is Viewport / 1280 meters.")]
         [SerializeField] int viewportWidth = 1280;
         [SerializeField] int viewportHeight = 720;
         [Tooltip("Smallest Viewport the Panel accepts. A bigger Viewport costs more JPEG decode time on the Quest (about 10 ms at 1280x720).")]
         [SerializeField] Vector2Int minViewport = new Vector2Int(640, 360);
         [SerializeField] Vector2Int maxViewport = new Vector2Int(1920, 1080);
-        [Tooltip("The child with the UIDocument. It is scaled to 720 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar, whichever are shown.")]
+        [Tooltip("The child with the UIDocument. It is scaled to 1280 pixels per meter (the document is laid out at 100 pixels per unit) and sized to the Viewport plus the Toolbar and Status Bar, whichever are shown.")]
         [SerializeField] Transform document;
         [Tooltip("Show the Toolbar above the page. Untick when the Host app draws its own header; read once when the Panel starts.")]
         [SerializeField] bool showToolbar = true;
@@ -40,9 +48,47 @@ namespace XRWebview
         [Tooltip("Unlit material the Reticle copies.")]
         [SerializeField] Material shapeMaterial;
 
-        CdpBackend backend;
+        IBrowserBackend backend;
+        bool started;
+        bool activeIsRemote;
+        bool appliedRemoteBrowser;
+        string currentUrl;
 
         internal IBrowserBackend Backend => backend;
+        internal Task PendingStart { get; private set; }
+
+        /// <summary>Raised when <see cref="Backend"/> is replaced or disconnected.</summary>
+        internal event Action BackendChanged;
+
+        static bool DefaultIsHeadset
+        {
+            get
+            {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        internal bool UseRemoteBrowser => remoteBrowser || !(HeadsetPlatformOverride ?? DefaultIsHeadset);
+
+        /// <summary>
+        /// On the headset, <c>false</c> (default) runs the Headset Browser and <c>true</c> runs the Remote Browser (CDP).
+        /// In the Unity Editor, Play Mode always runs the Remote Browser regardless of this flag.
+        /// Toggling while running switches the Backend, keeping the current Viewport and page address.
+        /// </summary>
+        public bool RemoteBrowser
+        {
+            get => remoteBrowser;
+            set
+            {
+                if (remoteBrowser == value) return;
+                remoteBrowser = value;
+                if (started) SwitchBackend();
+            }
+        }
 
         /// <summary>Material for the shapes drawn on the Panel (Reticle).</summary>
         internal Material ShapeMaterial => shapeMaterial;
@@ -68,7 +114,7 @@ namespace XRWebview
         /// <summary>The error shown over the page, or null.</summary>
         internal string Message { get; private set; }
 
-        /// <summary>The page's size in meters (the Viewport at 720 pixels per meter), centered on this object.</summary>
+        /// <summary>The page's size in meters (the Viewport at 1280 pixels per meter), centered on this object.</summary>
         internal Vector2 PageSize => PanelGeometry.SizeMeters(Viewport);
 
         /// <summary>Position in this object's local space of a point on the page given in Panel texture coordinates (may lie outside 0..1), <paramref name="z"/> in front of the page.</summary>
@@ -94,7 +140,7 @@ namespace XRWebview
 
         /// <summary>
         /// Switches to another Viewport (clamped to the allowed range) while running: Chrome re-lays out the page, the screencast restarts
-        /// and the Panel grows or shrinks at 720 pixels per meter with its top-left corner staying in place.
+        /// and the Panel grows or shrinks at 1280 pixels per meter with its top-left corner staying in place.
         /// </summary>
         internal void SetViewport(int width, int height)
         {
@@ -105,12 +151,12 @@ namespace XRWebview
         }
 
         /// <summary>
-        /// Sets the Panel's height in meters; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
+        /// Sets the Panel's height in meters; the Viewport follows at 1280 pixels per meter (ADR 0004), within the Viewport limits. The width follows the
         /// Viewport's current aspect ratio, so the Panel keeps its shape.
         /// </summary>
         public void SetSize(float heightMeters) => SetSize(new Vector2(heightMeters * viewportWidth / viewportHeight, heightMeters));
 
-        /// <summary>Sets the Panel's width and height in meters independently; the Viewport follows at 720 pixels per meter (ADR 0004), within the Viewport limits.</summary>
+        /// <summary>Sets the Panel's width and height in meters independently; the Viewport follows at 1280 pixels per meter (ADR 0004), within the Viewport limits.</summary>
         public void SetSize(Vector2 sizeMeters)
         {
             var v = PanelGeometry.ViewportFor(sizeMeters, minViewport, maxViewport);
@@ -123,8 +169,16 @@ namespace XRWebview
         /// </summary>
         public void Navigate(string url)
         {
-            if (TryGetConnectedBackend(out var connected)) connected.Navigate(url);
-            else if (backend == null || backend.State == ConnectionState.Connecting) startUrl = url;
+            if (TryGetConnectedBackend(out var connected))
+            {
+                if (!string.IsNullOrEmpty(url)) currentUrl = url;
+                connected.Navigate(url);
+            }
+            else if (backend == null || backend.State == ConnectionState.Connecting)
+            {
+                startUrl = url;
+                currentUrl = url;
+            }
         }
 
         /// <summary>Goes one entry back in the page's history; does nothing at its start or while the Remote Browser is not connected.</summary>
@@ -170,7 +224,8 @@ namespace XRWebview
         // Inspector edits while running.
         void OnValidate()
         {
-            if (Application.isPlaying && isActiveAndEnabled) SetViewport(viewportWidth, viewportHeight);
+            if (!Application.isPlaying || !isActiveAndEnabled) return;
+            SetViewport(viewportWidth, viewportHeight);
         }
 
         // Sizes the document, its collider and the page-sized elements for the Viewport. Waits for the document's root to exist.
@@ -219,40 +274,110 @@ namespace XRWebview
             appliedViewport = Vector2Int.zero; // the first apply lays out without moving the Panel
             ApplyViewport();
             if (!hostOwnsPose && GetComponent<PanelPlacement>() == null) gameObject.AddComponent<PanelPlacement>();
+            await StartBackendAsync();
+        }
+
+        string TargetUrl => !string.IsNullOrEmpty(currentUrl) ? currentUrl : startUrl;
+
+        internal Task StartBackendAsync()
+        {
+            started = true;
+            appliedRemoteBrowser = remoteBrowser;
             ShowMessage(null);
+            if (!UseRemoteBrowser)
+            {
+                StartHeadsetBackend();
+                PendingStart = Task.CompletedTask;
+                return PendingStart;
+            }
             string resolved = PanelEndpoint.Resolve(endpoint, EndpointProvider, useEditorChrome);
             if (string.IsNullOrEmpty(resolved))
             {
+                activeIsRemote = true;
                 Fail("No Remote Browser endpoint configured.");
-                return;
+                PendingStart = Task.CompletedTask;
+                return PendingStart;
             }
-            await ConnectAsync(resolved);
+            PendingStart = ConnectAsync(resolved);
+            return PendingStart;
         }
 
-        // Creates the Backend for the endpoint and connects it; the page to load is the start URL or what Navigate asked for meanwhile.
+        void SwitchBackend()
+        {
+            appliedRemoteBrowser = remoteBrowser;
+            if (backend != null && UseRemoteBrowser == activeIsRemote) return;
+            bool hadBack = CanGoBack;
+            bool hadForward = CanGoForward;
+            Disconnect();
+            PendingStart = StartBackendAsync();
+            if (CanGoBack != hadBack || CanGoForward != hadForward) NavigationChanged?.Invoke();
+        }
+
+        void StartHeadsetBackend()
+        {
+            var options = new BackendOptions { ViewportWidth = viewportWidth, ViewportHeight = viewportHeight };
+            var session = HeadsetWebViewFactory != null
+                ? new OpenWebViewBackend(HeadsetWebViewFactory(transform), options)
+                : new OpenWebViewBackend(transform, options);
+            backend = session;
+            activeIsRemote = false;
+            WireBackend(session);
+            session.FrameUpdated += () => { if (backend == session) FrameDecoded?.Invoke(); };
+            BackendChanged?.Invoke();
+            if (session.IsConnected)
+            {
+                session.Navigate(TargetUrl);
+            }
+            else
+            {
+                Action<ConnectionState> onConnected = null;
+                onConnected = st =>
+                {
+                    if (st != ConnectionState.Connected) return;
+                    session.StateChanged -= onConnected;
+                    if (backend == session) session.Navigate(TargetUrl);
+                };
+                session.StateChanged += onConnected;
+            }
+        }
+
+        // Creates the Backend for the endpoint and connects it; the page to load is the current URL or the start URL.
         internal async Task ConnectAsync(string resolved)
         {
+            started = true;
             var session = new CdpBackend(resolved, new BackendOptions { ViewportWidth = viewportWidth, ViewportHeight = viewportHeight });
             backend = session;
-            session.HoverTargetChanged += h => Hover = h;
-            session.EditableFocusChanged += focused => EditableFocusChanged?.Invoke(focused);
-            // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
-            session.Error += msg => { if (!ShuttingDown && session.State == ConnectionState.Connected) Fail(msg); };
-            session.FrameDecoded += _ => FrameDecoded?.Invoke();
-            session.TitleChanged += t => TitleChanged?.Invoke(t);
-            session.UrlChanged += u => UrlChanged?.Invoke(u);
-            session.StateChanged += st => StateChanged?.Invoke(st);
-            session.NavigationChanged += () => NavigationChanged?.Invoke();
+            activeIsRemote = true;
+            WireBackend(session);
+            session.FrameDecoded += _ => { if (backend == session) FrameDecoded?.Invoke(); };
+            BackendChanged?.Invoke();
             try
             {
                 await session.ConnectAsync();
-                if (backend != session) return; // disabled while connecting
-                session.Navigate(startUrl);
+                if (backend != session) return; // disabled or switched while connecting
+                session.Navigate(TargetUrl);
             }
             catch (Exception e)
             {
                 if (backend == session) Fail("Cannot reach the Remote Browser at " + resolved + ". Is the start-remote-browser.sh script running? (" + e.Message + ")");
             }
+        }
+
+        void WireBackend(IBrowserBackend session)
+        {
+            session.HoverTargetChanged += h => { if (backend == session) Hover = h; };
+            session.EditableFocusChanged += focused => { if (backend == session) EditableFocusChanged?.Invoke(focused); };
+            // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
+            session.Error += msg => { if (backend == session && !ShuttingDown && session.State != ConnectionState.Lost) Fail(msg); };
+            session.TitleChanged += t => { if (backend == session) TitleChanged?.Invoke(t); };
+            session.UrlChanged += u =>
+            {
+                if (backend != session) return;
+                if (!string.IsNullOrEmpty(u) && u != "about:blank") currentUrl = u;
+                UrlChanged?.Invoke(u);
+            };
+            session.StateChanged += st => { if (backend == session) StateChanged?.Invoke(st); };
+            session.NavigationChanged += () => { if (backend == session) NavigationChanged?.Invoke(); };
         }
 
         void Fail(string message)
@@ -269,18 +394,24 @@ namespace XRWebview
         void Update()
         {
             if (layoutDirty) ApplyLayout();
+            if (started && remoteBrowser != appliedRemoteBrowser) SwitchBackend();
             Pump();
         }
 
         internal void Pump() => backend?.Pump();
 
-        void OnDisable() => Disconnect();
+        void OnDisable()
+        {
+            started = false;
+            Disconnect();
+        }
 
         internal void Disconnect()
         {
             backend?.Dispose();
             backend = null;
             Hover = HoverTarget.None;
+            BackendChanged?.Invoke();
         }
     }
 }

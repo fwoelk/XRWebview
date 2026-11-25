@@ -13,7 +13,7 @@ namespace XRWebview.Tests
     public sealed class PanelChromeLayoutTests
     {
         const string PrefabPath = "Packages/de.haw-kiel.de.xrwebview/Panel/BrowserPanel.prefab";
-        const float Pixel = 1f / 720f;
+        const float Pixel = 1f / 1280f;
 
         GameObject parent;
         GameObject instance;
@@ -65,6 +65,9 @@ namespace XRWebview.Tests
             Assert.AreEqual(DisplayStyle.None, DisplayOf(ui, "status-bar"));
             Assert.AreEqual(new Vector2(1280f, 720f), ui.worldSpaceSize);
             Assert.AreEqual(new Vector2(1280f, 720f) * Pixel, panel.PageSize);
+            Assert.AreEqual(100f * Pixel, ui.transform.localScale.x, 1e-6f);
+            Assert.AreEqual(100f * Pixel, ui.transform.localScale.y, 1e-6f);
+            Assert.AreEqual(100f * Pixel, ui.transform.localScale.z, 1e-6f);
             var bounds = box.bounds;
             Assert.AreEqual(1280f * Pixel, bounds.size.x, 1e-4f);
             Assert.AreEqual(720f * Pixel, bounds.size.y, 1e-4f);
@@ -112,7 +115,7 @@ namespace XRWebview.Tests
             yield return Boot(showToolbar: true, showStatusBar: true, hostOwnsPose: true);
             var rotation = instance.transform.rotation;
 
-            panel.SetSize(1.2f);
+            panel.SetSize(0.75f);
             yield return null;
             yield return null;
 

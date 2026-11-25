@@ -101,6 +101,7 @@ namespace XRWebview
         PendingFrame newestFrame; // only the newest undecoded frame is kept, so memory stays bounded even if Pump is not called
 
         public Texture2D Texture { get; }
+        public bool IsTextureTopDown => false;
 
         public bool IsConnected => connected;
         volatile bool connected;
@@ -422,6 +423,7 @@ namespace XRWebview
         public void Dispose()
         {
             disposed = true;
+            connected = false;
             page?.Dispose();
             if (Application.isPlaying) UnityEngine.Object.Destroy(Texture);
             else UnityEngine.Object.DestroyImmediate(Texture);

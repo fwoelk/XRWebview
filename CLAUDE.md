@@ -8,11 +8,11 @@ Code exists: the Panel is the embedded UPM package `Packages/de.haw-kiel.de/xrwe
 
 ## Goal
 
-Headless Chrome runs on the user's macOS laptop and is mirrored over the Chrome DevTools Protocol (CDP) into a world-space panel on a Meta Quest 3. It is steered by controllers or touch. The same panel must also work in Unity Editor play mode on macOS. This is a new build and must not depend on the earlier OpenWebView package (Android WebView / AHardwareBuffer).
+A world-space browser panel for Meta Quest 3, steered by controllers or touch. On the headset it defaults to the Headset Browser (Android WebView via `com.reidpersson.openwebview`, ADR 0005), with a `remoteBrowser` switch to mirror headless Chrome from the user's macOS laptop over the Chrome DevTools Protocol (CDP). Unity Editor Play Mode on macOS always uses the Remote Browser.
 
 ## Architecture
 
-- Public API: only `BrowserPanel` (`Navigate`, `GoBack`, `GoForward`, `Reload`, `CanGoBack`, `CanGoForward`, `SetSize` (height, or width and height), `TitleChanged`, `UrlChanged`, `StateChanged`, `NavigationChanged`; Inspector fields `showToolbar`, `showStatusBar`, `hostOwnsPose` for a Host app that draws its own chrome and owns the pose, #51); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
+- Public API: only `BrowserPanel` (`Navigate`, `GoBack`, `GoForward`, `Reload`, `CanGoBack`, `CanGoForward`, `RemoteBrowser`, `SetSize` (height, or width and height), `TitleChanged`, `UrlChanged`, `StateChanged`, `NavigationChanged`; Inspector fields `remoteBrowser`, `showToolbar`, `showStatusBar`, `hostOwnsPose` for a Host app that draws its own chrome and owns the pose, #51, #56); everything else is `internal`, shown to the tests and Editor code via `InternalsVisibleTo` in `Runtime/AssemblyInfo.cs`. A Host app (GLOSSARY.md) uses only that API.
 - Menu command `Tools > XR Webview > Set Up Scene` (`PanelSceneSetup`) adds the EventSystem, XR UI Toolkit Manager and Panel Input Configuration.
 - The Spatial Keyboard is a package Sample (`Samples~/Keyboard`), imported into `Assets/Samples/XR Webview/0.1.0`.
 - `Packages/manifest.json` references the package as `file:de.haw-kiel.de/xrwebview`: Unity treats only direct children of `Packages/` as embedded.

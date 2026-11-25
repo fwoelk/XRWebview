@@ -45,6 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 938d8b770709441348ae87fcb707355c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: XRWebview::XRWebview.BrowserPanel
+  remoteBrowser: 0
   endpoint: http://127.0.0.1:9222
   useEditorChrome: 1
   startUrl: https://wikipedia.com
@@ -84,7 +85,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.1388889, y: 0.1388889, z: 0.1388889}
+  m_LocalScale: {x: 0.078125, y: 0.078125, z: 0.078125}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 6559729728224705138}

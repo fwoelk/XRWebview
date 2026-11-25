@@ -25,5 +25,18 @@ namespace XRWebview
             label.EnableInClassList("status-lost", backend.State == ConnectionState.Lost);
             label.EnableInClassList("status-loading", backend.State != ConnectionState.Lost && backend.IsLoading);
         }
+
+        internal static string BackendName(IBrowserBackend backend)
+        {
+            if (backend is CdpBackend) return "Remote Browser";
+            if (backend is OpenWebViewBackend) return "OpenWebView";
+            return "";
+        }
+
+        internal static void ApplyBackend(Label label, IBrowserBackend backend)
+        {
+            if (label == null) return;
+            label.text = BackendName(backend);
+        }
     }
 }

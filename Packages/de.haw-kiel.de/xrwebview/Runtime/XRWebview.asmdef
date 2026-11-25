@@ -3,6 +3,7 @@
     "rootNamespace": "XRWebview",
     "references": [
         "XRWebview.Cdp",
+        "OpenWebView",
         "Unity.InputSystem",
         "Unity.XR.Interaction.Toolkit"
     ],
