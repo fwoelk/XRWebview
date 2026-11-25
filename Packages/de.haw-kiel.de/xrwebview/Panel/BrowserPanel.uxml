@@ -20,6 +20,7 @@
     </ui:ScrollView>
     <ui:VisualElement name="status-bar" class="bar">
         <ui:Label name="status" />
+        <ui:Label name="backend" />
     </ui:VisualElement>
     <!-- Over the page view. Neither takes pointer events, so the page below keeps hover and touch. -->
     <ui:VisualElement name="message" picking-mode="Ignore">

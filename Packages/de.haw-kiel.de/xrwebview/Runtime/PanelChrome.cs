@@ -18,7 +18,7 @@ namespace XRWebview
         const double OverlayLogIntervalSeconds = 1.0;
 
         PanelToolbar toolbar;
-        Label statusLabel, messageText, overlayLabel;
+        Label statusLabel, backendLabel, messageText, overlayLabel;
         VisualElement messageElement;
         string shownMessage;
         double nextOverlayLogAt;
@@ -29,6 +29,7 @@ namespace XRWebview
             var root = GetComponent<UIDocument>().rootVisualElement;
             toolbar = new PanelToolbar(root, () => panel.Backend, () => Time.time);
             statusLabel = root.Q<Label>("status");
+            backendLabel = root.Q<Label>("backend");
             messageElement = root.Q("message");
             messageText = root.Q<Label>("message-text");
             shownMessage = null;
@@ -48,6 +49,7 @@ namespace XRWebview
             toolbar?.Dispose();
             toolbar = null;
             SetStatsSource(null);
+            backendLabel = null;
             overlayLabel = null;
         }
 
@@ -56,6 +58,7 @@ namespace XRWebview
             toolbar.Tick();
             if (backAction.WasPressedThisFrame()) toolbar.Press(ToolbarItem.Back);
             StatusBarText.Apply(statusLabel, panel.Backend, panel.PointerOver ? PointerFeedback.StatusLink(panel.Hover) : null);
+            StatusBarText.ApplyBackend(backendLabel, panel.Backend);
             if (panel.Message != shownMessage)
             {
                 shownMessage = panel.Message;

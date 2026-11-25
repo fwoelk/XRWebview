@@ -29,7 +29,7 @@ namespace XRWebview.Tests
         [Test]
         public void Uxml_HasAllElementsOfTheChrome()
         {
-            foreach (var name in new[] { "back", "forward", "reload", "address", "toolbar", "page-view", "page-image", "status-bar", "status", "message", "message-text", "overlay" })
+            foreach (var name in new[] { "back", "forward", "reload", "address", "toolbar", "page-view", "page-image", "status-bar", "status", "backend", "message", "message-text", "overlay" })
                 Assert.IsNotNull(root.Q(name), name);
 
             var pageView = root.Q("page-view");
@@ -155,6 +155,25 @@ namespace XRWebview.Tests
         {
             StatusBarText.Apply(root.Q<Label>("status"), null, null);
             Assert.AreEqual("", root.Q<Label>("status").text);
+            StatusBarText.ApplyBackend(root.Q<Label>("backend"), null);
+            Assert.AreEqual("", root.Q<Label>("backend").text);
+        }
+
+        [Test]
+        public void StatusBar_ShowsActiveBackendName()
+        {
+            var label = root.Q<Label>("backend");
+
+            using var cdp = new CdpBackend("http://127.0.0.1:9222");
+            StatusBarText.ApplyBackend(label, cdp);
+            Assert.AreEqual("Remote Browser", label.text);
+
+            using var openWebView = new OpenWebViewBackend(new FakeHeadsetWebView());
+            StatusBarText.ApplyBackend(label, openWebView);
+            Assert.AreEqual("OpenWebView", label.text);
+
+            StatusBarText.ApplyBackend(label, backend);
+            Assert.AreEqual("", label.text);
         }
     }
 }

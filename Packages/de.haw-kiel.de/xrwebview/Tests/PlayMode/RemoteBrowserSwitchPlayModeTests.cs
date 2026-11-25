@@ -86,6 +86,7 @@ namespace XRWebview.Tests
         }
 
         static DisplayStyle OverlayDisplay(UIDocument ui) => ui.rootVisualElement.Q("overlay").style.display.value;
+        static string BackendLabelText(UIDocument ui) => ui.rootVisualElement.Q<Label>("backend").text;
 
         [UnityTest]
         public IEnumerator EditorPlayMode_DefaultRemoteBrowserFalse_UsesCdpBackend_AndShowsOverlay()
@@ -94,6 +95,7 @@ namespace XRWebview.Tests
 
             Assert.IsInstanceOf<CdpBackend>(panel.Backend);
             Assert.AreEqual(DisplayStyle.Flex, OverlayDisplay(ui));
+            Assert.AreEqual("Remote Browser", BackendLabelText(ui));
         }
 
         [UnityTest]
@@ -103,6 +105,7 @@ namespace XRWebview.Tests
 
             Assert.IsInstanceOf<OpenWebViewBackend>(panel.Backend);
             Assert.AreEqual(DisplayStyle.None, OverlayDisplay(ui));
+            Assert.AreEqual("OpenWebView", BackendLabelText(ui));
 
             var pageImage = ui.rootVisualElement.Q(PageView.ImageElementName);
             Assert.AreSame(headsetTexture, pageImage.style.backgroundImage.value.texture);
@@ -117,6 +120,7 @@ namespace XRWebview.Tests
             var pageImage = ui.rootVisualElement.Q(PageView.ImageElementName);
             Assert.IsInstanceOf<OpenWebViewBackend>(panel.Backend);
             Assert.AreEqual(DisplayStyle.None, OverlayDisplay(ui));
+            Assert.AreEqual("OpenWebView", BackendLabelText(ui));
             Assert.AreEqual(new Vector3(1f, -1f, 1f), pageImage.resolvedStyle.scale.value);
 
             // Switch to Remote Browser via public property.
@@ -126,6 +130,7 @@ namespace XRWebview.Tests
 
             Assert.IsInstanceOf<CdpBackend>(panel.Backend);
             Assert.AreEqual(DisplayStyle.Flex, OverlayDisplay(ui));
+            Assert.AreEqual("Remote Browser", BackendLabelText(ui));
             Assert.AreEqual(new Vector3(1f, 1f, 1f), pageImage.resolvedStyle.scale.value);
 
             // Switch back to Headset Browser via Inspector (SerializedObject).
@@ -137,6 +142,7 @@ namespace XRWebview.Tests
 
             Assert.IsInstanceOf<OpenWebViewBackend>(panel.Backend);
             Assert.AreEqual(DisplayStyle.None, OverlayDisplay(ui));
+            Assert.AreEqual("OpenWebView", BackendLabelText(ui));
             Assert.AreEqual(new Vector3(1f, -1f, 1f), pageImage.resolvedStyle.scale.value);
         }
     }
