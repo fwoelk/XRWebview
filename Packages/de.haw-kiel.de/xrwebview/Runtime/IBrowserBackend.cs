@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace XRWebview
@@ -63,6 +65,12 @@ namespace XRWebview
         void Scroll(Vector2 uv, Vector2 delta);
         void InsertText(string text);
         void Key(BrowserKey key);
+
+        /// <summary>
+        /// Runs <paramref name="js"/> in the page, in call order, and returns its JSON value. Null when there is no answer: not connected, the
+        /// Backend is disposed, the page navigates away or the script throws. Never throws, but a page that hangs may leave it pending.
+        /// </summary>
+        Task<JToken> EvaluateAsync(string js);
 
         /// <summary>Main-thread tick: dispatches queued events, updates readiness and refreshes <see cref="Texture"/>.</summary>
         void Pump();

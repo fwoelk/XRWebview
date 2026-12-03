@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenWebViewKit;
 using UnityEngine;
 
@@ -32,6 +36,9 @@ namespace XRWebview
         void Scroll(Vector2 delta, Vector2 atUv);
         void SendText(string text);
         void SendKey(int androidKeyCode);
+
+        /// <summary>Runs <paramref name="js"/> in the page; <paramref name="onResult"/> gets its JSON-encoded value (or null) on the main thread, and is never called once the view is destroyed.</summary>
+        void ExecuteJavaScript(string js, Action<string> onResult);
     }
 
     internal sealed class OpenWebViewAdapter : IHeadsetWebView
@@ -71,6 +78,7 @@ namespace XRWebview
         public void Scroll(Vector2 delta, Vector2 atUv) => view.Scroll(delta, atUv);
         public void SendText(string text) => view.SendText(text);
         public void SendKey(int androidKeyCode) => view.SendKey(androidKeyCode);
+        public void ExecuteJavaScript(string js, Action<string> onResult) => view.ExecuteJavaScript(js, onResult);
 
         public void Dispose()
         {
@@ -92,6 +100,7 @@ namespace XRWebview
         const int AndroidKeyCodeTab = 61;
 
         readonly IHeadsetWebView webView;
+        readonly HashSet<TaskCompletionSource<JToken>> pendingEvaluations = new HashSet<TaskCompletionSource<JToken>>();
         string pendingUrl;
         HoverTarget lastHover;
         bool disposed;
@@ -216,6 +225,22 @@ namespace XRWebview
             }
         }
 
+        public Task<JToken> EvaluateAsync(string js)
+        {
+            if (!IsConnected) return Task.FromResult<JToken>(null);
+            var evaluation = new TaskCompletionSource<JToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pendingEvaluations.Add(evaluation);
+            webView.ExecuteJavaScript(js, json =>
+            {
+                pendingEvaluations.Remove(evaluation);
+                JToken value = null;
+                try { if (json != null) value = JToken.Parse(json); }
+                catch (JsonException) { /* not a value: no answer */ }
+                evaluation.TrySetResult(value);
+            });
+            return evaluation.Task;
+        }
+
         public void Pump()
         {
             if (disposed) return;
@@ -293,6 +318,9 @@ namespace XRWebview
             webView.OnInputFocusChanged -= HandleInputFocusChanged;
             webView.OnHoverChanged -= HandleHoverChanged;
             webView.Dispose();
+            // The destroyed view never calls back.
+            foreach (var evaluation in pendingEvaluations) evaluation.TrySetResult(null);
+            pendingEvaluations.Clear();
         }
     }
 }

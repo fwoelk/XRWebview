@@ -41,6 +41,7 @@ namespace XRWebview.Tests
             public void Scroll(Vector2 delta, Vector2 atUv) { }
             public void SendText(string text) { }
             public void SendKey(int androidKeyCode) { }
+            public void ExecuteJavaScript(string js, Action<string> onResult) { }
             public void Dispose() { }
         }
 

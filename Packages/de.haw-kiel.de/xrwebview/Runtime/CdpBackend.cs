@@ -567,6 +567,17 @@ namespace XRWebview
             _ = SendKeyAsync(down, KeyEvent("keyUp"));
         }
 
+        public async Task<JToken> EvaluateAsync(string js)
+        {
+            if (!connected) return null;
+            try
+            {
+                var reply = await page.SendAsync("Runtime.evaluate", new JObject { ["expression"] = js, ["returnByValue"] = true }).ConfigureAwait(false);
+                return reply["exceptionDetails"] == null ? reply["result"]?["value"] : null;
+            }
+            catch (Exception) { return null; } // connection gone, or the page navigated away
+        }
+
         // Sequential so Chrome sees keyDown before keyUp.
         async Task SendKeyAsync(JObject down, JObject up)
         {

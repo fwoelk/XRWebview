@@ -130,6 +130,7 @@ namespace XRWebview
             return connected != null;
         }
 
+        const int ScrollStateTimeoutMs = 2000;
         const float BarHeightPixels = 56f; // Toolbar and Status Bar (BrowserPanel.uss)
         const float UnitsPerPixel = 0.01f; // the document is laid out at 100 pixels per unit
         Vector2Int appliedViewport;
@@ -189,6 +190,32 @@ namespace XRWebview
 
         /// <summary>Reloads the page; does nothing while the Remote Browser is not connected.</summary>
         public void Reload() { if (TryGetConnectedBackend(out var connected)) connected.Reload(); }
+
+        /// <summary>
+        /// Scrolls the page's Scroll area by a fraction of its visible height, positive down, without animation. The Scroll area is the whole page
+        /// if it can scroll, otherwise its largest visible part that can. Does nothing while the browser is not connected.
+        /// </summary>
+        public void ScrollByVisibleHeight(float fraction) => RunInPage(ScrollArea.ByVisibleHeightScript(fraction));
+
+        /// <summary>Jumps to the top of the page's Scroll area; does nothing while the browser is not connected.</summary>
+        public void ScrollToTop() => RunInPage(ScrollArea.ToTopScript);
+
+        /// <summary>Jumps to the bottom of what the page's Scroll area has loaded now; does nothing while the browser is not connected.</summary>
+        public void ScrollToBottom() => RunInPage(ScrollArea.ToBottomScript);
+
+        void RunInPage(string js) { if (TryGetConnectedBackend(out var connected)) _ = connected.EvaluateAsync(js); }
+
+        /// <summary>
+        /// Reads where the page's Scroll area is scrolled to, after any scroll requested before. Null when there is no answer: not connected,
+        /// the page navigates away meanwhile, the Backend is switched or the Panel disabled, or the page does not answer within 2 seconds.
+        /// </summary>
+        public async Task<BrowserScrollState?> GetScrollStateAsync()
+        {
+            if (!TryGetConnectedBackend(out var connected)) return null;
+            var reply = connected.EvaluateAsync(ScrollArea.StateScript);
+            if (await Task.WhenAny(reply, Task.Delay(ScrollStateTimeoutMs)) != reply) return null;
+            return ScrollArea.ParseState(await reply);
+        }
 
         /// <summary>The page has an earlier history entry, so <see cref="GoBack"/> does something.</summary>
         public bool CanGoBack => backend is { CanGoBack: true };

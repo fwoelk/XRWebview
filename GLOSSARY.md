@@ -28,6 +28,10 @@ _Avoid_: Screenshot, snapshot
 The page's own pixel size as the browser lays it out. One Viewport pixel always has the same physical size on the Panel, so resizing the Panel changes the Viewport.
 _Avoid_: Resolution, screen size
 
+**Scroll area**:
+The part of the page that moves when the Host app scrolls it: the whole page if it can scroll, otherwise the largest visible part that can.
+_Avoid_: Scroller, scroll container, viewport
+
 **Backend**:
 Whatever drives a Remote Browser or a Headset Browser on behalf of a Panel.
 _Avoid_: Driver, engine, provider

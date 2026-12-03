@@ -36,6 +36,15 @@ namespace XRWebview.Tests
         public void SendKey(int androidKeyCode) => Calls.Add($"key {androidKeyCode}");
         public void Dispose() => Disposed = true;
 
+        /// <summary>The callbacks of the scripts that were not answered yet, oldest first.</summary>
+        public readonly Queue<Action<string>> PendingScripts = new Queue<Action<string>>();
+
+        public void ExecuteJavaScript(string js, Action<string> onResult)
+        {
+            Calls.Add("js");
+            PendingScripts.Enqueue(onResult);
+        }
+
         public void RaisePageStarted(string url) => OnPageStarted?.Invoke(url);
         public void RaisePageLoaded() => OnPageLoaded?.Invoke();
         public void RaiseUrlChanged(string url) => OnUrlChanged?.Invoke(url);
