@@ -1,6 +1,8 @@
 #pragma warning disable CS0067 // events of the interface that the tests never raise
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace XRWebview.Tests
@@ -41,6 +43,7 @@ namespace XRWebview.Tests
         public void Scroll(Vector2 uv, Vector2 delta) => Calls.Add($"scroll {uv.x:0.##},{uv.y:0.##} {delta.x + 0f:0.##},{delta.y + 0f:0.##}");
         public void InsertText(string text) { }
         public void Key(BrowserKey key) { }
+        public Task<JToken> EvaluateAsync(string js) => Task.FromResult<JToken>(null);
         public void Pump() { }
         public void Dispose() { }
     }
