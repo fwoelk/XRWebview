@@ -42,6 +42,9 @@ namespace XRWebview.Editor
             return l;
         }
 
+        volatile bool stopping;
+        readonly System.Text.StringBuilder stderrTail = new System.Text.StringBuilder();
+
         void StartProcess(string chromePath, int timeoutMs)
         {
             int port = ChromeLauncherLogic.FindFreePort();
@@ -62,7 +65,16 @@ namespace XRWebview.Editor
                 process = Process.Start(psi);
                 // Drain output so Chrome never blocks on a full pipe.
                 process.OutputDataReceived += (_, __) => { };
-                process.ErrorDataReceived += (_, __) => { };
+                process.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (stderrTail) { stderrTail.Append(e.Data).Append(' '); if (stderrTail.Length > 400) stderrTail.Remove(0, stderrTail.Length - 400); } };
+                process.EnableRaisingEvents = true;
+                var watched = process;
+                process.Exited += (_, __) =>
+                {
+                    if (stopping) return;
+                    string stderr;
+                    lock (stderrTail) stderr = stderrTail.ToString().Trim();
+                    UnityEngine.Debug.LogWarning("Chrome exited unexpectedly with code " + watched.ExitCode + ". stderr: " + stderr);
+                };
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 Directory.CreateDirectory(PidDir);
@@ -70,7 +82,13 @@ namespace XRWebview.Editor
                 Endpoint = "http://127.0.0.1:" + port;
 
                 if (!WaitUntilReady(timeoutMs))
-                    throw new TimeoutException("Chrome did not answer " + Endpoint + "/json/version within " + timeoutMs + " ms");
+                {
+                    string stderr;
+                    lock (stderrTail) stderr = stderrTail.ToString().Trim();
+                    throw new TimeoutException(IsRunning
+                        ? "Chrome is running but did not answer " + Endpoint + "/json/version within " + timeoutMs + " ms"
+                        : "Chrome exited with code " + process.ExitCode + " before it answered " + Endpoint + "/json/version. stderr: " + stderr);
+                }
             }
             catch (Exception)
             {
@@ -101,6 +119,7 @@ namespace XRWebview.Editor
         public void Stop()
         {
             if (profileDir == null) return; // attach mode or already stopped
+            stopping = true;
             KillByMarker(ChromeLauncherLogic.ProfileMarker(profileDir));
             try { process?.Dispose(); } catch (Exception) { }
             process = null;
@@ -165,6 +184,9 @@ namespace XRWebview.Editor
         [InitializeOnLoadMethod]
         static void Hook()
         {
+            // Asset import workers are Unity processes of their own that load this assembly too. They share the project's Temp folder, so
+            // their KillLeftovers would kill the Chrome of the Editor that is running tests (#48).
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
             KillLeftovers();
             AssemblyReloadEvents.beforeAssemblyReload += StopAll;
             EditorApplication.quitting += StopAll;
