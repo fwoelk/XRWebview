@@ -8,7 +8,7 @@ set -u
 
 MODE="${1:?usage: run-tests.sh EditMode|PlayMode [filter]}"
 FILTER="${2:-}"
-UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity}"
+UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"
 
