@@ -8,7 +8,7 @@ set -u
 
 MODE="${1:?usage: run-tests.sh EditMode|PlayMode [filter]}"
 FILTER="${2:-}"
-UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity}"
+UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"
 
@@ -27,6 +27,15 @@ for case in ET.parse(sys.argv[1]).iter("test-case"):
 PY
 }
 
+passes() { # passes <xml>: fullname of each passed test, one per line
+  python3 -I - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+for case in ET.parse(sys.argv[1]).iter("test-case"):
+    if case.get("result") == "Passed":
+        print(case.get("fullname"))
+PY
+}
+
 restore() { git -C "$ROOT" restore ProjectSettings/ProjectSettings.asset Assets/Settings/UniversalRenderPipelineGlobalSettings.asset 2>/dev/null; }
 
 run first "$FILTER"
@@ -38,11 +47,15 @@ if [ -n "$failed" ]; then
   names="$(printf '%s\n' "$failed" | cut -f1 | paste -sd';' -)"
   run rerun "$names"
   still="$( [ -f "$OUT/rerun.xml" ] && failures "$OUT/rerun.xml" )"
+  passed="$( [ -f "$OUT/rerun.xml" ] && passes "$OUT/rerun.xml" )"
+  # FLAKY only if the rerun really ran the test and it passed; a test the rerun filter did not match (e.g. parameterised names) stays FAILING.
   while IFS=$'\t' read -r name msg; do
-    if printf '%s\n' "$still" | cut -f1 | grep -qxF "$name"; then
-      echo "FAILING  $name: $(printf '%s\n' "$still" | grep -F "$name" | cut -f2)"; status=1
-    else
+    if printf '%s\n' "$passed" | grep -qxF -- "$name"; then
       echo "FLAKY    $name (first run: $msg)"
+    elif printf '%s\n' "$still" | cut -f1 | grep -qxF -- "$name"; then
+      echo "FAILING  $name: $(printf '%s\n' "$still" | grep -F -- "$name" | cut -f2)"; status=1
+    else
+      echo "FAILING  $name: not run again, first run: $msg"; status=1
     fi
   done <<< "$failed"
 fi
