@@ -52,8 +52,10 @@ gh release create <tag> --repo fwoelk/XRWebview --verify-tag \
   --title "<title>" --notes-file <notes.md>
 ```
 
-Replace internal GitLab URLs in the notes before publishing, since the repo is public. Release assets (the `.tgz` and the
-demo APK on GitLab) are not copied; the notes of v0.1.0 to v0.4.0 were copied as they were.
+Replace internal GitLab URLs in the notes before publishing, since the repo is public. Release assets are not copied
+automatically. For v0.1.0 the `.tgz` and the demo APK were downloaded from GitLab
+(`glab api projects/:id/packages/generic/...` and `.../uploads/...`) and added with `gh release upload <tag> --repo
+fwoelk/XRWebview <file>`. Do the same for any later release that has assets.
 
 ## Gotchas
 
