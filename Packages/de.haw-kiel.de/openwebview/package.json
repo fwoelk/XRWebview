@@ -1,0 +1,20 @@
+{
+  "name": "com.reidpersson.openwebview",
+  "version": "0.1.0",
+  "displayName": "OpenWebView",
+  "description": "A free, self-contained live Android WebView for Unity, rendered onto a world-space texture. Tier A uses Vulkan-safe periodic Bitmap capture (no GPU/Surface/GL interop), so it works under Vulkan + IL2CPP/ARM64 on Meta Quest 3/3S and other Android XR devices. Includes pointer input and a JavaScript bridge with text-extraction helpers.",
+  "unity": "6000.0",
+  "keywords": [
+    "webview",
+    "browser",
+    "android",
+    "xr",
+    "quest",
+    "vulkan",
+    "vr"
+  ],
+  "author": {
+    "name": "Reid Persson"
+  },
+  "license": "MIT"
+}

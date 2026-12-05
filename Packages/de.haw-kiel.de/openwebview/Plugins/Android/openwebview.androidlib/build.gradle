@@ -1,0 +1,59 @@
+// Android library module compiled by Unity's Gradle build.
+// Uses only framework classes (android.webkit.WebView, Presentation, VirtualDisplay) plus
+// reflection into com.unity3d.player.UnityPlayer, so it needs no external dependencies and no
+// Unity classes jar to compile.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.reidpersson.openwebview'
+    // Match the SDK versions Unity uses for its own modules. Use the modern `compileSdk` DSL
+    // (NOT the legacy `compileSdkVersion`, which builds "android-36" and fails to match Unity's
+    // minor-versioned platform "android-36.2"). And pin `buildToolsVersion` to the bundled 36.0.0
+    // — otherwise AGP requests its default (35.0.0), which Unity doesn't bundle and can't install
+    // because the SDK under Program Files is read-only. If your Unity bundles other versions,
+    // change these two lines to match (see Unity's generated unityLibrary/build.gradle).
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    // Use the exact NDK Unity bundled, by PATH (Unity injects unity.androidNdkPath /
+    // unity.androidNdkVersion into the generated gradle.properties; ANDROID_NDK_ROOT is a
+    // fallback). Specifying the PATH — not just a version — makes AGP use that NDK directly and
+    // SKIP the SDK-manager license check. The bundled SDK under Program Files is read-only, so a
+    // license-acceptance/install step (which `ndkVersion` alone triggers) fails there.
+    ndkPath (project.findProperty('unity.androidNdkPath') ?: System.getenv('ANDROID_NDK_ROOT'))
+    ndkVersion (project.findProperty('unity.androidNdkVersion') ?: '27.2.12479018')
+
+    defaultConfig {
+        // Tier B native code needs Vulkan (NDK libvulkan: API 24+) and AHardwareBuffer (API 26+).
+        // The app itself targets minSdk 29 (Unity's unity.minSdkVersion), so match it.
+        minSdkVersion 29
+        // Quest is arm64-only; limit the native build so we don't compile unused ABIs.
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static'
+            }
+        }
+    }
+
+    // C++ render plugin (Tier B). Unity's Gradle compiles libopenwebview_native.so via CMake.
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lintOptions {
+        abortOnError false
+    }
+}
+
+dependencies {
+}

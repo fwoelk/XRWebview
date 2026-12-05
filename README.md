@@ -2,7 +2,7 @@
 
 A world-space browser panel for Unity XR. It shows a web page on a surface in the scene, steered with controller rays or touch.
 
-- **On a Meta Quest 3** it runs the **Headset Browser**, the Android system WebView on the headset, via [`com.reidpersson.openwebview`](https://github.com/fwoelk/OpenWebView-Unity).
+- **On a Meta Quest 3** it runs the **Headset Browser**, the Android system WebView on the headset, via [`com.reidpersson.openwebview`](Packages/de.haw-kiel.de/openwebview/README.md), embedded in this repo.
 - **In the Unity Editor** (Play Mode on macOS) it always runs the **Remote Browser**: headless Chrome on your laptop, mirrored to the panel over the Chrome DevTools Protocol (CDP). No server in between.
 - On the headset you can switch to the Remote Browser with the `remoteBrowser` flag, for example for pages the WebView cannot render.
 

@@ -1,11 +1,10 @@
 {
   "dependencies": {
     "com.reidpersson.openwebview": {
-      "version": "https://github.com/fwoelk/OpenWebView-Unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0",
+      "version": "file:de.haw-kiel.de/openwebview",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "0b9ce8a7ecf7ff1b7e1b139df80b1da81d01c938"
+      "source": "local",
+      "dependencies": {}
     },
     "com.unity.burst": {
       "version": "2.0.0",
