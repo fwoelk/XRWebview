@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.reidpersson.openwebview": {
-      "version": "https://gitlab.iue.haw-kiel.de/ai/openwebview-unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0",
+      "version": "https://github.com/fwoelk/OpenWebView-Unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0",
       "depth": 0,
       "source": "git",
       "dependencies": {},
