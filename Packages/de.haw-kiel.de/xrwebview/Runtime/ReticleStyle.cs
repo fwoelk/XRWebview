@@ -19,7 +19,7 @@ namespace XRWebview
         [Tooltip("Rim behind the shape, so it reads on light and dark pages alike.")]
         public Color outlineColor = Color.black;
         [Tooltip("Size of the ring in meters; the other shapes are scaled from it.")]
-        public float diameter = 0.003125f;
+        public float diameter = 0.0046875f;
         [Tooltip("Distance in front of the page in meters.")]
         public float zOffset = 0.02f;
         [Tooltip("Seconds colors and size take to follow a change. 0 snaps.")]

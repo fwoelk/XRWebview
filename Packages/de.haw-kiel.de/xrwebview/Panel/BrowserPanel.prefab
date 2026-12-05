@@ -59,7 +59,7 @@ MonoBehaviour:
     hoverColor: {r: 1, g: 1, b: 0.878, a: 1}
     pressedColor: {r: 1, g: 0.55, b: 0.1, a: 1}
     outlineColor: {r: 0, g: 0, b: 0, a: 1}
-    diameter: 0.003125
+    diameter: 0.0046875
     zOffset: 0.02
     transitionSeconds: 0
 --- !u!1 &8522693180078596854

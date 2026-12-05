@@ -19,7 +19,7 @@ namespace XRWebview.Tests
             AssertColor(new Color(1f, 1f, 0.878f), style.hoverColor);
             AssertColor(new Color(1f, 0.55f, 0.1f), style.pressedColor);
             AssertColor(Color.black, style.outlineColor);
-            Assert.AreEqual(0.003125f, style.diameter);
+            Assert.AreEqual(0.0046875f, style.diameter);
             Assert.AreEqual(0.02f, style.zOffset);
             Assert.AreEqual(0f, style.transitionSeconds);
         }
@@ -45,10 +45,10 @@ namespace XRWebview.Tests
         {
             var style = new ReticleStyle();
 
-            Assert.AreEqual(0.003125f, ReticleLook.SizeMeters(style, ReticleShape.Ring), 1e-6f);
-            Assert.AreEqual(0.0043750f, ReticleLook.SizeMeters(style, ReticleShape.FilledRing), 1e-6f);
-            Assert.AreEqual(0.0040625f, ReticleLook.SizeMeters(style, ReticleShape.IBeam), 1e-6f);
-            Assert.AreEqual(0.0021875f, ReticleLook.SizeMeters(style, ReticleShape.Pressed), 1e-6f);
+            Assert.AreEqual(0.0046875f, ReticleLook.SizeMeters(style, ReticleShape.Ring), 1e-6f);
+            Assert.AreEqual(0.0065625f, ReticleLook.SizeMeters(style, ReticleShape.FilledRing), 1e-6f);
+            Assert.AreEqual(0.00609375f, ReticleLook.SizeMeters(style, ReticleShape.IBeam), 1e-6f);
+            Assert.AreEqual(0.00328125f, ReticleLook.SizeMeters(style, ReticleShape.Pressed), 1e-6f);
         }
 
         [Test]
