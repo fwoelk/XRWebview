@@ -7,9 +7,9 @@ A world-space browser Panel for XR. On a Meta Quest 3 headset it runs the Headse
 - Unity 6000.6 with URP
 - OpenXR (Meta Quest feature group for a headset build)
 - An XR Interaction Toolkit 3.x rig in the scene (not added by this package)
-- Host app `Packages/manifest.json`: add `com.reidpersson.openwebview` by git URL (UPM does not resolve transitive git URLs):
+- Host app `Packages/manifest.json`: add `com.reidpersson.openwebview` by git URL, from this repo (UPM does not resolve transitive git URLs):
   ```json
-  "com.reidpersson.openwebview": "https://github.com/fwoelk/OpenWebView-Unity.git?path=OpenWebView/Packages/com.reidpersson.openwebview#v0.1.0"
+  "com.reidpersson.openwebview": "<repo-url>?path=/Packages/de.haw-kiel.de/openwebview#<tag>"
   ```
 - Remote Browser in Cable mode (optional, when `remoteBrowser` is ticked on the headset): Chrome runs on the laptop, the headset reaches it through `adb reverse` over USB
 

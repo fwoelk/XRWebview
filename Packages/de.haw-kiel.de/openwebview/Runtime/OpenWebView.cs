@@ -1155,7 +1155,7 @@ namespace OpenWebViewKit
                 // Tier B: display the imported AHardwareBuffer VkImage directly (zero-copy GPU path).
                 // The Java side renders the WebView into AHBs and imports each as a VkImage; we just
                 // point our texture at the current one. The (top-down Android) buffer is flipped by the
-                // consumer's display (the Panel's page view).
+                // consumer's display (it must flip V).
                 IntPtr img = OpenWebViewNativePlugin.GetCurrentImagePtr(_nativeHandle);
                 if (img != IntPtr.Zero)
                 {
