@@ -25,13 +25,15 @@ namespace XRWebview.Tests
         public void SetUp()
         {
             if (!File.Exists(ChromeLauncher.DefaultChromePath)) Assert.Ignore("Chrome is not installed at " + ChromeLauncher.DefaultChromePath);
+            hovers.Clear(); // the fixture instance is shared by all tests: reports of an earlier test's page must not count
+            loaded = false;
             launcher = ChromeLauncher.Launch();
             backend = new CdpBackend(launcher.Endpoint);
             backend.HoverTargetChanged += hovers.Add;
             backend.Loaded += () => loaded = true;
             Assert.IsTrue(backend.ConnectAsync().Wait(10000));
             backend.Navigate("data:text/html," + Uri.EscapeDataString(Page));
-            WaitPumped(() => loaded);
+            WaitPumped(() => loaded, "page load");
         }
 
         [TearDown]
@@ -41,14 +43,14 @@ namespace XRWebview.Tests
             launcher?.Dispose();
         }
 
-        void WaitPumped(Func<bool> condition)
+        void WaitPumped(Func<bool> condition, string what)
         {
             var end = DateTime.UtcNow.AddSeconds(10);
             while (true)
             {
                 backend.Pump();
                 if (condition()) return;
-                if (DateTime.UtcNow > end) Assert.Fail("Condition not met, hovers: " + hovers.Count);
+                if (DateTime.UtcNow > end) Assert.Fail(what + " not seen within 10 s; hover reports: [" + string.Join(", ", hovers.ConvertAll(h => h.Kind + " " + h.Link)) + "]");
                 Thread.Sleep(10);
             }
         }
@@ -67,10 +69,10 @@ namespace XRWebview.Tests
         {
             var uv = Uv(200f, 125f); // on the top link
             backend.PointerMove(uv);
-            WaitPumped(() => hovers.Count == 1 && hovers[0].Link == "https://example.com/top");
+            WaitPumped(() => hovers.Count == 1 && hovers[0].Link == "https://example.com/top", "hover on the top link");
 
             backend.Scroll(uv, new Vector2(0f, 600f)); // the far link moves under the Pointer
-            WaitPumped(() => hovers.Count >= 2 && hovers[hovers.Count - 1].Link == "https://example.com/far");
+            WaitPumped(() => hovers.Count >= 2 && hovers[hovers.Count - 1].Link == "https://example.com/far", "hover on the far link after the wheel scroll");
         }
 
         const string TapPage = @"<!doctype html><html><body style='margin:0;height:5000px'>
@@ -88,7 +90,7 @@ namespace XRWebview.Tests
             backend.EditableFocusChanged += editable => focused |= editable;
             loaded = false;
             backend.Navigate("data:text/html," + Uri.EscapeDataString(TapPage));
-            WaitPumped(() => loaded);
+            WaitPumped(() => loaded, "page load");
             WaitFor(0.8); // Chrome takes touch input only after its first committed frame
 
             backend.TouchDown(Uv(x, startY));
@@ -105,7 +107,7 @@ namespace XRWebview.Tests
             var tap = Uv(250f, 125f);
             backend.TouchDown(tap);
             backend.TouchUp(tap);
-            WaitPumped(() => focused);
+            WaitPumped(() => focused, "editable focus after the tap");
         }
     }
 }

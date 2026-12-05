@@ -25,8 +25,9 @@ namespace XRWebview.Tests
     {
         const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
-        // Page coordinates are page pixels: the page view is the 1280x720 Viewport at the document's top left.
-        const string TestPage = @"<html><body style='margin:0;font:24px sans-serif;height:6000px;background:linear-gradient(#fff,#88f)'>
+        // Page coordinates are page pixels: the page view is the 1280x720 Viewport at the document's top left. Chrome renders it at 1.5 dpr, so the
+        // page is 853x480 CSS pixels wide; zoom 1/1.5 lays the test page out in page pixels again.
+        const string TestPage = @"<html><body style='zoom:0.666667;margin:0;font:24px sans-serif;height:6000px;background:linear-gradient(#fff,#88f)'>
 <input id='f' style='position:absolute;left:100px;top:100px;width:300px;height:40px'>
 <button id='b' style='position:absolute;left:500px;top:100px;width:200px;height:60px'>btn</button>
 <a id='l' href='#x' style='position:absolute;left:100px;top:250px;font-size:40px'>a link</a>
@@ -71,6 +72,7 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
         IEnumerator Tap_OnButton_ClicksOnce()
         {
             yield return AimAt(Button);
+            Check(panel.PointerOver, "the ray is on the page before the tap (the Pointer is not over the page: XRI does not deliver the ray)");
             yield return Tap();
             yield return Wait(0.5f);
             yield return Eval("JSON.stringify({c:__clicks,last:__last,ev:__ev})");
@@ -151,9 +153,9 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
         {
             yield return AimAt(Centre);
             Press(controller.triggerButton); Set(controller.trigger, 1f);
-            yield return Frames(3);
+            yield return Wait(0.3f); // time, not frames: headless frames take milliseconds, a Chrome round trip longer
             Aim(new Vector2(4000, 360)); // far right: the ray leaves the page with the trigger still held
-            yield return Frames(10);
+            yield return Wait(0.5f);
             yield return Eval("JSON.stringify(__ev)");
             var whileHeld = (string)last;
             Release(controller.triggerButton); Set(controller.trigger, 0f);
@@ -234,6 +236,7 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
 
         IEnumerator Boot()
         {
+            AllowRayInputWithoutEditorFocus();
             LogAssert.ignoreFailingMessages = true; // unrelated Editor errors (OpenXR without a runtime) must not fail a check
 #if UNITY_EDITOR
             var op = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
@@ -265,6 +268,21 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             yield return WaitFor(() => panel.TryGetConnectedBackend(out var b) && b.Texture.width > 64, 30f);
             Assert.IsTrue(panel.TryGetConnectedBackend(out _), "connected to Chrome");
             yield return Await(ConnectChrome());
+        }
+
+        // UI Toolkit drops pointer input while the Editor application is not focused, as in a headless run, unless Unity thinks a remote device is
+        // connected. XRI sets that only while an XR device is active, so without a headset the ray never reaches the Panel (#48).
+        static void AllowRayInputWithoutEditorFocus()
+        {
+#if UNITY_EDITOR
+            var system = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.DefaultEventSystem");
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var property = system?.GetProperty("IsEditorRemoteConnected", flags);
+            var field = system?.GetField("IsEditorRemoteConnected", flags);
+            Assert.IsTrue(property != null || field != null, "UI Toolkit's DefaultEventSystem.IsEditorRemoteConnected no longer exists: find the new way to take input while unfocused");
+            System.Func<bool> always = () => true;
+            if (property != null) property.SetValue(null, always); else field.SetValue(null, always);
+#endif
         }
 
         IEnumerator LoadTestPage()
@@ -313,10 +331,10 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             last = task.Result["result"]?["value"];
         }
 
-        static IEnumerator Await(Task task)
+        IEnumerator Await(Task task)
         {
             while (!task.IsCompleted) yield return null;
-            if (task.IsFaulted) throw task.Exception.InnerException;
+            if (task.IsFaulted) throw new System.Exception("in step " + step + " (Chrome connection or command failed): " + task.Exception.InnerException.Message, task.Exception.InnerException);
         }
 
         static IEnumerator Wait(float seconds)

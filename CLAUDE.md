@@ -45,7 +45,7 @@ A world-space browser panel for Meta Quest 3, steered by controllers or touch. O
 - `build run` needs the Editor open.
 - The Editor drops the XR General Settings and OpenXR entries from `preloadedAssets` in `ProjectSettings/ProjectSettings.asset` when it quits: run `git restore ProjectSettings/ProjectSettings.asset` afterwards (the committed version is correct).
 - Quest to laptop dev loop: `adb reverse tcp:9222 tcp:9222` (adb is under `.../6000.6.11f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb`; use only this adb, since an adb of another version restarts the adb server and drops the reverse rule). `Packages/de.haw-kiel.de/xrwebview/Scripts~/start-remote-browser.sh` restores the rule every few seconds while it runs. Chrome runs with `--headless=new --remote-debugging-port=9222 --user-data-dir=<temp>`.
-- Flaky real-Chrome tests (#48): `ScrollRealChromeTests.WheelScroll_MovesThePageUnderTheStillPointer`, `PanelRayInputTests.Panel_TakesRayInputOnceAsTouch`, sometimes `HoverReportRealChromeTests` (Chrome start timeout).
+- Real-Chrome tests (#48, fixed): a Unity asset import worker also loads the Editor assembly, so `ChromeLauncher.Hook` must not run there (it killed the Editor's Chrome). In a headless run the Editor is unfocused and UI Toolkit drops ray input unless `DefaultEventSystem.IsEditorRemoteConnected` returns true (set by `PanelRayInputTests`). Wait in seconds, not frames: headless frames take milliseconds. Unity itself still crashes now and then (SIGSEGV on a job thread, the process then hangs: kill it, and delete `mono_crash*.json` and `Assets/InitTestScene*`).
 - Chrome path: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
 - macOS has no `timeout` command, and `sed -i` needs `''`.
 
