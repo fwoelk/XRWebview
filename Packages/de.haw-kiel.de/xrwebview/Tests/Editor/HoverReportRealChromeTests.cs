@@ -148,6 +148,19 @@ namespace XRWebview.Tests
         }
 
         [Test]
+        public void HoveringATextField_DoesNotAddAnyElementToThePage()
+        {
+            int before = (int)backend.EvaluateAsync("document.documentElement.getElementsByTagName('*').length").Result;
+
+            backend.PointerMove(Uv(100, 300));
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.TextField, hovers[0].Kind);
+
+            int after = (int)backend.EvaluateAsync("document.documentElement.getElementsByTagName('*').length").Result;
+            Assert.AreEqual(before, after, "the page script injected an element (outline) into the page");
+        }
+
+        [Test]
         public void MovingThePointerOffThePage_ClearsTheHoverTarget()
         {
             backend.PointerMove(Uv(100, 100));
