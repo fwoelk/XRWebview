@@ -53,6 +53,15 @@ MonoBehaviour:
   viewportHeight: 720
   document: {fileID: 8572058977823942598}
   shapeMaterial: {fileID: 2100000, guid: 958cf55f28a0946069f0fc649a221989, type: 2}
+  showReticle: 1
+  reticleStyle:
+    idleColor: {r: 1, g: 1, b: 0.878, a: 1}
+    hoverColor: {r: 1, g: 1, b: 0.878, a: 1}
+    pressedColor: {r: 1, g: 0.55, b: 0.1, a: 1}
+    outlineColor: {r: 0, g: 0, b: 0, a: 1}
+    diameter: 0.003125
+    zOffset: 0.02
+    transitionSeconds: 0
 --- !u!1 &8522693180078596854
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools.Utils;
 
@@ -87,6 +88,18 @@ namespace XRWebview.Tests
             Assert.AreEqual(1f, after.r, 0.011f);
             Assert.AreEqual(1f, after.g, 0.011f);
             Assert.AreEqual(1f, after.b, 0.011f);
+        }
+
+        // Unity bakes the defaults of a missing field into the prefab's import the first time and keeps them when the code default changes,
+        // so the prefab says its style explicitly (found on the headset: it kept the old look). It must match the code default.
+        [Test]
+        public void BrowserPanelPrefab_HasTheDefaultStyle()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath("240fb6e9b7b574e61a7508edd52bd2fc"));
+            var style = prefab.GetComponentInChildren<BrowserPanel>(true).ReticleStyle;
+            var expected = new ReticleStyle();
+
+            Assert.AreEqual(JsonUtility.ToJson(expected), JsonUtility.ToJson(style));
         }
     }
 }
