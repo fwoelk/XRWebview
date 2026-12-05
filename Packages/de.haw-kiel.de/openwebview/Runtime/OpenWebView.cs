@@ -28,9 +28,7 @@ namespace OpenWebViewKit
         // tiled mobile GPU for a case that is not the default viewing geometry.
         const int PanelAnisoLevel = 4;
 
-        // The shipped capture tier. WebViewPanel.prefab serializes the same value and PanelTierTests
-        // keeps the two in step; before that, the field defaulted to false while the prefab said true,
-        // so "the default" had three different answers depending on how the component was created.
+        // The shipped capture tier.
         internal const bool DefaultUseGpuCompositing = true;
 
         [Header("Page surface")]
@@ -1156,8 +1154,8 @@ namespace OpenWebViewKit
 
                 // Tier B: display the imported AHardwareBuffer VkImage directly (zero-copy GPU path).
                 // The Java side renders the WebView into AHBs and imports each as a VkImage; we just
-                // point our texture at the current one. WebViewPanel's material flips V, so the
-                // (top-down Android) buffer shows upright on the panel.
+                // point our texture at the current one. The (top-down Android) buffer is flipped by the
+                // consumer's display (the Panel's page view).
                 IntPtr img = OpenWebViewNativePlugin.GetCurrentImagePtr(_nativeHandle);
                 if (img != IntPtr.Zero)
                 {

@@ -5,6 +5,18 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Moved into the XRWebview repo as an embedded package (copy of `openwebview-unity` `v0.1.0`,
+  commit `0b9ce8a7ecf7ff1b7e1b139df80b1da81d01c938`; fork of `rwpersson/OpenWebView-Unity`).
+
+### Removed
+
+- The standalone `WebViewPanel` quad/raycaster, its prefab, material and shader, and the `Demo`
+  sample. `xrwebview` does not use them. History: the 0.1.0 entries below still describe them.
+
 ## [0.1.0] - 2026-11-24
 
 First tagged release.

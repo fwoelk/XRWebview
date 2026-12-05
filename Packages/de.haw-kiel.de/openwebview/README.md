@@ -1,5 +1,11 @@
 # OpenWebView
 
+> **Fork, maintained here.** This is a fork of
+> [`rwpersson/OpenWebView-Unity`](https://github.com/rwpersson/OpenWebView-Unity) (MIT, Copyright
+> Reid Persson, see `LICENSE.md`), copied from `openwebview-unity` tag `v0.1.0`, commit
+> `0b9ce8a7ecf7ff1b7e1b139df80b1da81d01c938`, without history. Changes are made in this repo from
+> now on (XRWebview ADR 0006). Later upstream changes are manual diffs against that commit.
+
 A **free, self-contained live Android WebView for Unity**, rendered onto a world-space texture.
 Built for Meta Quest 3/3S and other Android XR devices running **Vulkan**. No Vuplex, no host-app
 dependencies — clone it, drop it in, use it.
@@ -17,60 +23,23 @@ dependencies — clone it, drop it in, use it.
 
 ## Install
 
-**Embedded / local package (this repo):** it already lives in
-`Packages/com.reidpersson.openwebview` — Unity picks it up automatically.
+This package is **embedded in the XRWebview repo** (`Packages/de.haw-kiel.de/openwebview`) and is
+used by the `xrwebview` Panel package as its Headset Browser backend. Another project adds it by git
+URL, next to `xrwebview` (UPM does not resolve transitive git URLs):
 
-**Another project:** copy the `com.reidpersson.openwebview` folder into that project's `Packages/`,
-or add it via *Package Manager → Add package from disk…* and select `package.json`.
-
-## Quick start
-
-1. In *Package Manager*, select **OpenWebView → Samples** and click **Import** next to *Demo*.
-2. Open the imported `DemoScene` and press **Play**. In the Editor, move the mouse over the panel,
-   hold the left button to click/drag links, and use the wheel to scroll. On-screen buttons handle
-   Back/Forward/Reload, URL entry, and reading the current text selection.
-3. Build to your Quest (Vulkan + IL2CPP/ARM64) to see live, interactive web content in the headset.
-
-> The live WebView only exists on-device. In the Editor the panel shows a grey placeholder texture
-> and input/JS calls are no-ops — that's expected.
-
-## On-device setup (Meta Quest)
-
-The package itself is XR-agnostic, but to run the demo immersively on a Quest you need an OpenXR
-runtime enabled. One-time project setup (Unity UI):
-
-1. Add the XR packages (already in this repo's manifest): `com.unity.xr.openxr`,
-   `com.unity.xr.management`, `com.unity.xr.interaction.toolkit`.
-2. **Edit → Project Settings → XR Plug-in Management**: on the **Android** tab, tick **OpenXR**.
-3. Under **XR Plug-in Management → OpenXR** (Android tab): add an interaction profile —
-   **Oculus Touch Controller Profile** — and enable the **Meta Quest Support** feature group. Clear
-   any red validation issues with the **Fix all** button.
-4. **Build Profiles / Build Settings**: switch platform to **Android**; confirm **Vulkan** graphics
-   API, **IL2CPP**, **ARM64**.
-5. Add the demo scene to the build, connect the Quest (developer mode + USB), and **Build And Run**.
-
-The demo's `WebViewDemoController` reads the right-hand controller via `UnityEngine.XR.InputDevices`
-and head-tracks the camera with a runtime `TrackedPoseDriver`, so no manual rig wiring is required.
-Prefer a full XRI rig? Drop in an **XR Origin (XR Rig)** — it coexists with the demo's input.
-
-## Using it in your own scene
-
-Drop the `WebViewPanel` prefab (`Packages/com.reidpersson.openwebview/Runtime/WebViewPanel.prefab`)
-into your scene. It carries an `OpenWebView` (the browser) and a `WebViewPanel` (the quad +
-collider + input mapping) on one GameObject.
-
-Feed it a pointing ray each frame from whatever input you have:
-
-```csharp
-// XR controller example (XR Interaction Toolkit, OpenXR, etc.)
-var ray = new Ray(controllerTransform.position, controllerTransform.forward);
-bool triggerHeld = /* your trigger input */;
-Vector2 scroll  = /* e.g. thumbstick.y in a Vector2(0, y) */;
-webViewPanel.ProcessRay(ray, triggerHeld, scroll);
+```
+https://<xrwebview repo>.git?path=Packages/de.haw-kiel.de/openwebview#<tag>
 ```
 
-`ProcessRay` raycasts the panel's `MeshCollider`, converts the hit UV to the page's normalized
-pointer space (bottom-left origin), and emits the right `PointerDown/Move/Up` + `Scroll` calls.
+## Usage
+
+Add an `OpenWebView` component to a GameObject, call `LoadUrl`, and show `Texture` on whatever
+surface you like. Drive it with `PointerDown/Move/Up` and `Scroll` in normalized page coordinates
+(see the API below). The standalone quad, raycaster and Demo sample of the original package were
+removed on import; `xrwebview`'s `BrowserPanel` is the display and input layer.
+
+> The live WebView only exists on-device. In the Editor the texture is a grey placeholder and
+> input/JS calls are no-ops. That's expected.
 
 ## C# API (`OpenWebView`)
 
@@ -122,8 +91,8 @@ evaluateJavascript(...) ─ UnitySendMessage ─► OnJsResultInternal → your 
 - **The virtual display needs a real surface:** a null-surface `VirtualDisplay` stays OFF and the
   WebView never paints (blank frames). An `ImageReader` surface keeps it ON; we don't read the
   ImageReader (we capture via software `draw`), just drain it so it can't back-pressure.
-- **Vertical flip:** the Android bitmap is top-down, Unity textures are bottom-up, so the prefab's
-  material flips V (`_BaseMap` scale `y = -1`).
+- **Vertical flip:** the Android bitmap is top-down, Unity textures are bottom-up, so the display
+  has to flip V (the Panel's page view does).
 - **Callbacks** route through `UnityPlayer.UnitySendMessage(gameObjectName, …)`, so keep each
   `OpenWebView` GameObject's name unique and don't rename it at runtime.
 

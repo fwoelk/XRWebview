@@ -1,13 +1,8 @@
 using UnityEngine;
-using System.Runtime.CompilerServices;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using System;
 using System.Runtime.InteropServices;
 #endif
-
-// The demo drives Tier B verification (e.g. the B1b solid-color external-texture test) through this
-// otherwise-internal plugin binding.
-[assembly: InternalsVisibleTo("OpenWebView.Demo")]
 
 namespace OpenWebViewKit
 {
