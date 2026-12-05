@@ -111,6 +111,9 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
 
         IEnumerator Hover_ReportsLink_AndLeavingClearsIt()
         {
+            var changes = new List<HoverKind>();
+            System.Action<HoverTarget> record = h => changes.Add(h.Kind);
+            panel.HoverChanged += record;
             yield return AimAt(Link);
             yield return WaitFor(() => panel.Hover.Kind == HoverKind.Clickable, 2f);
             Check(panel.Hover.Kind == HoverKind.Clickable, "the link is the Hover target, got " + panel.Hover.Kind);
@@ -118,8 +121,12 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
 
             Aim(new Vector2(640, 1500)); // the ray leaves the page
             yield return WaitFor(() => panel.Hover.Kind == HoverKind.None, 2f);
+            panel.HoverChanged -= record;
             Check(panel.Hover.Kind == HoverKind.None, "leaving the page clears the hover, got " + panel.Hover.Kind);
             Check(!panel.PointerOver, "the Pointer is off the page");
+            // An earlier step may have left a Hover target behind, so the list can start with its reset to None.
+            Check(changes.Count >= 2 && changes[changes.Count - 2] == HoverKind.Clickable && changes[changes.Count - 1] == HoverKind.None,
+                  "HoverChanged reported Clickable, then None on leaving, got " + string.Join(", ", changes));
         }
 
         IEnumerator Pointing_ReportsTheControllerWhoseRayIsOnThePage()
@@ -139,17 +146,28 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
         IEnumerator Reticle_FollowsShowReticleAndTheStyle()
         {
             var reticle = panel.transform.Find("PanelReticle");
-            var style = new ReticleStyle { idleColor = Color.red, outlineColor = Color.yellow };
+            yield return WaitFor(() => reticle == null || !reticle.gameObject.activeSelf, 2f); // the ray is parked: the Reticle must be gone before it appears again
+            // A slow transition: the colors are exact only because a Reticle that appears snaps to its target instead of easing from the old look.
+            var style = new ReticleStyle { idleColor = Color.red, hoverColor = Color.red, outlineColor = Color.yellow, transitionSeconds = 5f }; // hover too: an earlier step may leave a Hover target behind
             panel.ReticleStyle = style;
             yield return AimAt(new Vector2(640, 600)); // plain page: the idle ring
             yield return Wait(0.2f);
             Check(reticle != null && reticle.gameObject.activeSelf, "the Reticle is drawn by default");
-            Check(reticle != null && ShapeColors(reticle).Contains(Color.red), "the idle color of the style is on the ring");
+            Check(reticle != null && ShapeColors(reticle).Contains(Color.red), "the idle color of the style is on the ring, snapped");
             Check(reticle != null && ShapeColors(reticle).Contains(Color.yellow), "the outline color of the style is behind it");
 
+            var cues = new List<HapticHand>();
+            System.Action<FeedbackCues, HapticHand> played = (c, hand) => { if (c.Haptic != HapticCue.None) cues.Add(hand); };
+            FeedbackOutput.Played += played;
             panel.ShowReticle = false;
             yield return Wait(0.2f);
             Check(!reticle.gameObject.activeSelf, "showReticle off hides the Reticle");
+            yield return AimAt(Button); // hovering something clickable gives a haptic tick
+            yield return Wait(0.3f);
+            FeedbackOutput.Played -= played;
+            Check(!reticle.gameObject.activeSelf, "the Reticle stays hidden over a button");
+            Check(cues.Count >= 1, "the haptic cue still plays with showReticle off");
+            Check(cues.Count >= 1 && cues[0] == HapticHand.Right, "the cue goes to the controller that points, the right one here, got " + (cues.Count > 0 ? cues[0].ToString() : "none"));
             yield return Eval("1"); // Chrome is still answering
 
             panel.ShowReticle = true;

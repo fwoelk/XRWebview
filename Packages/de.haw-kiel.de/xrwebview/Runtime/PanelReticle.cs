@@ -31,13 +31,13 @@ namespace XRWebview
             go.transform.SetParent(panel.transform, false);
             var reticle = go.AddComponent<PanelReticle>();
             reticle.panel = panel;
+            var defaults = new ReticleStyle(); // initial colors only; Show sets the real ones
             foreach (ReticleShape shape in System.Enum.GetValues(typeof(ReticleShape)))
             {
-                var (outline, accent, _) = ShapeMeshes(shape);
+                var (outline, accent) = ShapeMeshes(shape);
                 var root = new GameObject(shape.ToString());
                 root.transform.SetParent(go.transform, false);
                 // Dark outline first so the Reticle reads on light and dark pages alike, the accent in front of it.
-                var defaults = new ReticleStyle();
                 reticle.groups[(int)shape] = new Group
                 {
                     Root = root,
@@ -50,16 +50,16 @@ namespace XRWebview
             return reticle;
         }
 
-        /// <summary>Outline and accent meshes of a shape in a unit square around the Pointer, and the size factor the shape is drawn at.</summary>
-        public static (Mesh outline, Mesh accent, float scale) ShapeMeshes(ReticleShape shape)
+        /// <summary>Outline and accent meshes of a shape in a unit square around the Pointer. The size factor is <see cref="ReticleLook.ShapeScale"/>.</summary>
+        public static (Mesh outline, Mesh accent) ShapeMeshes(ReticleShape shape)
         {
             switch (shape)
             {
-                case ReticleShape.FilledRing: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.8f, 32), ReticleLook.ShapeScale(shape));
-                case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32), ReticleLook.ShapeScale(shape));
+                case ReticleShape.FilledRing: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.8f, 32));
+                case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32));
                 case ReticleShape.IBeam:
-                    return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)), ReticleLook.ShapeScale(shape));
-                default: return (RingMesh(0.45f, 1f, 32), RingMesh(0.6f, 0.85f, 32), ReticleLook.ShapeScale(shape));
+                    return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)));
+                default: return (RingMesh(0.45f, 1f, 32), RingMesh(0.6f, 0.85f, 32));
             }
         }
 

@@ -27,7 +27,7 @@ namespace XRWebview
     }
 
     /// <summary>Pure rules turning a <see cref="ReticleStyle"/> and a <see cref="ReticleShape"/> into what is drawn. <see cref="PanelReticle"/> only applies the result.</summary>
-    public static class ReticleLook
+    internal static class ReticleLook
     {
         /// <summary>The size of a shape relative to <see cref="ReticleStyle.diameter"/>: the filled ring grows, the pressed dot shrinks.</summary>
         public static float ShapeScale(ReticleShape shape)

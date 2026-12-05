@@ -61,9 +61,16 @@ namespace XRWebview
             if (instance == this) instance = null;
         }
 
+        /// <summary>Fires the haptic on the right controller and the sound at <paramref name="worldPosition"/>.</summary>
+        public void Play(FeedbackCues cues, Vector3 worldPosition) => Play(cues, worldPosition, HapticHand.Right);
+
+        /// <summary>Raised for every cue played, with the hand that got the haptic. Lets tests see cues that a headless run cannot feel or hear.</summary>
+        internal static event System.Action<FeedbackCues, HapticHand> Played;
+
         /// <summary>Fires the haptic on <paramref name="hand"/> and the sound at <paramref name="worldPosition"/>.</summary>
-        public void Play(FeedbackCues cues, Vector3 worldPosition, HapticHand hand = HapticHand.Right)
+        internal void Play(FeedbackCues cues, Vector3 worldPosition, HapticHand hand)
         {
+            Played?.Invoke(cues, hand);
             var impulse = cues.Haptic == HapticCue.Tick ? tick : click;
             var controller = hand == HapticHand.Left ? XRController.leftHand : XRController.rightHand;
             if (cues.Haptic != HapticCue.None && controller is XRControllerWithRumble rumble)

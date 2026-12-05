@@ -32,10 +32,9 @@ namespace XRWebview.Tests
         [TestCase(ReticleShape.Pressed)]
         public void ShapeMeshes_AreNonEmptyAndFaceTheViewer(ReticleShape shape)
         {
-            var (outline, accent, scale) = PanelReticle.ShapeMeshes(shape);
+            var (outline, accent) = PanelReticle.ShapeMeshes(shape);
             try
             {
-                Assert.Greater(scale, 0f);
                 foreach (var mesh in new[] { outline, accent })
                 {
                     var v = mesh.vertices;

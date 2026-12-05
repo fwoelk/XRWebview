@@ -72,8 +72,8 @@ namespace XRWebview
             {
                 if (!(interactor is IXRRayProvider ray) || !(interactor is Behaviour behaviour) || !behaviour.isActiveAndEnabled) continue;
                 var origin = ray.GetOrCreateRayOrigin();
-                var local = panel.transform;
-                if (!PanelInputMapping.TryHitPage(local.InverseTransformPoint(origin.position), local.InverseTransformDirection(origin.forward), panel.PageSize, out var hitLocal))
+                var panelTransform = panel.transform;
+                if (!PanelInputMapping.TryHitPage(panelTransform.InverseTransformPoint(origin.position), panelTransform.InverseTransformDirection(origin.forward), panel.PageSize, out var hitLocal))
                     continue;
                 HapticHand hand;
                 switch (interactor.handedness)
@@ -82,7 +82,7 @@ namespace XRWebview
                     case InteractorHandedness.Right: hand = HapticHand.Right; break;
                     default: hand = HapticHand.None; break;
                 }
-                into.Add(new PointingHand(hand, local.TransformPoint(hitLocal)));
+                into.Add(new PointingHand(hand, panelTransform.TransformPoint(hitLocal)));
             }
         }
 
