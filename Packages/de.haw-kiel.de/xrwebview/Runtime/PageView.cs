@@ -175,8 +175,12 @@ namespace XRWebview
                 if (reticle != null) reticle.Hide(this);
                 return;
             }
-            if (reticle == null) reticle = PanelReticle.GetOrCreate(panel, panel.ShapeMaterial);
-            reticle.Show(this, uv, PointerFeedback.Reticle(state, panel.Hover));
+            if (panel.ShowReticle)
+            {
+                if (reticle == null) reticle = PanelReticle.GetOrCreate(panel, panel.ShapeMaterial);
+                reticle.Show(this, uv, PointerFeedback.Reticle(state, panel.Hover), panel.ReticleStyle);
+            }
+            else if (reticle != null) reticle.Hide(this);
             if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None)
                 FeedbackOutput.Instance.Play(cues, panel.PageToWorld(uv));
         }

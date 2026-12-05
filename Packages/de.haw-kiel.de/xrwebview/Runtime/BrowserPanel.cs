@@ -45,6 +45,10 @@ namespace XRWebview
         [SerializeField] bool showStatusBar = true;
         [Tooltip("The Host app places and moves the Panel: no PanelPlacement is added, and resizing keeps the Panel's transform where it is.")]
         [SerializeField] bool hostOwnsPose;
+        [Tooltip("Draw the Reticle (the shape at the Pointer). Untick when the Host app draws its own from Hover; the haptics and sounds stay.")]
+        [SerializeField] bool showReticle = true;
+        [Tooltip("Colors, size, distance from the page and transition time of the Reticle.")]
+        [SerializeField] ReticleStyle reticleStyle = new ReticleStyle();
         [Tooltip("Unlit material the Reticle copies.")]
         [SerializeField] Material shapeMaterial;
 
@@ -98,6 +102,12 @@ namespace XRWebview
 
         /// <summary>What the page reports under the Pointer: its kind and, over a link, the address. <see cref="HoverTarget.None"/> while the Pointer is off the page or no Backend is connected.</summary>
         public HoverTarget Hover { get; private set; }
+
+        /// <summary>Draw the Reticle. Off hides the shape only; haptics and sounds keep playing. Can be changed while running.</summary>
+        public bool ShowReticle { get => showReticle; set => showReticle = value; }
+
+        /// <summary>How the Reticle is drawn. Can be changed while running; takes effect on the next frame. Null resets to the defaults.</summary>
+        public ReticleStyle ReticleStyle { get => reticleStyle; set => reticleStyle = value ?? new ReticleStyle(); }
 
         /// <summary>Raised on the main thread when <see cref="Hover"/> changes, also with <see cref="HoverTarget.None"/> when the Pointer leaves the page, the Backend is switched or the connection is lost. Not raised for a repeated report.</summary>
         public event Action<HoverTarget> HoverChanged;

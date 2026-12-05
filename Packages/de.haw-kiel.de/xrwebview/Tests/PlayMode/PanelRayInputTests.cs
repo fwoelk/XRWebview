@@ -58,6 +58,7 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             yield return Step(MouseClick_AlongsideTap_DoesNotClickAgain());
             yield return Step(Tap_OnField_FocusesIt());
             yield return Step(Hover_ReportsLink_AndLeavingClearsIt());
+            yield return Step(Reticle_FollowsShowReticleAndTheStyle());
             yield return Step(Drag_ScrollsPage_WithMomentum_AndDoesNotClick());
             yield return Step(DraggingOffThePage_EndsTheTouchThere());
             yield return Step(Thumbstick_ScrollsPage());
@@ -119,6 +120,31 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             Check(panel.Hover.Kind == HoverKind.None, "leaving the page clears the hover, got " + panel.Hover.Kind);
             Check(!panel.PointerOver, "the Pointer is off the page");
         }
+
+        IEnumerator Reticle_FollowsShowReticleAndTheStyle()
+        {
+            var reticle = panel.transform.Find("PanelReticle");
+            var style = new ReticleStyle { idleColor = Color.red, outlineColor = Color.yellow };
+            panel.ReticleStyle = style;
+            yield return AimAt(new Vector2(640, 600)); // plain page: the idle ring
+            yield return Wait(0.2f);
+            Check(reticle != null && reticle.gameObject.activeSelf, "the Reticle is drawn by default");
+            Check(reticle != null && ShapeColors(reticle).Contains(Color.red), "the idle color of the style is on the ring");
+            Check(reticle != null && ShapeColors(reticle).Contains(Color.yellow), "the outline color of the style is behind it");
+
+            panel.ShowReticle = false;
+            yield return Wait(0.2f);
+            Check(!reticle.gameObject.activeSelf, "showReticle off hides the Reticle");
+            yield return Eval("1"); // Chrome is still answering
+
+            panel.ShowReticle = true;
+            panel.ReticleStyle = new ReticleStyle();
+            yield return Wait(0.2f);
+            Check(reticle.gameObject.activeSelf, "showReticle on draws it again");
+        }
+
+        static List<Color> ShapeColors(Transform reticle) =>
+            reticle.GetComponentsInChildren<MeshRenderer>(false).Select(r => r.sharedMaterial.color).ToList();
 
         IEnumerator Drag_ScrollsPage_WithMomentum_AndDoesNotClick()
         {
