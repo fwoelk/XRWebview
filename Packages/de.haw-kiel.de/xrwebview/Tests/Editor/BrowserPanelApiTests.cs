@@ -95,6 +95,78 @@ namespace XRWebview.Tests
             Assert.AreEqual("https://example.com/", urls[0]);
         }
 
+        void PageReportsHover(string kind, string link = null) =>
+            server.EmitEvent("Runtime.bindingCalled", new JObject
+            {
+                ["name"] = HoverHighlight.BindingName,
+                ["payload"] = new JObject { ["type"] = "hover", ["kind"] = kind, ["link"] = link }.ToString(),
+                ["executionContextId"] = 1,
+            });
+
+        [Test]
+        public void HoverChanged_IsRaisedWithTheHoverTarget_AndHoverIsPublic()
+        {
+            Connect();
+            var hovers = new List<HoverTarget>();
+            panel.HoverChanged += hovers.Add;
+
+            PageReportsHover("clickable", "https://example.com/a");
+
+            WaitPumped(() => hovers.Count == 1);
+            Assert.AreEqual(HoverKind.Clickable, hovers[0].Kind);
+            Assert.AreEqual("https://example.com/a", hovers[0].Link);
+            Assert.AreEqual("https://example.com/a", panel.Hover.Link);
+            Assert.IsTrue(typeof(BrowserPanel).GetProperty("Hover").GetGetMethod().IsPublic, "a Host app reads Hover");
+        }
+
+        [Test]
+        public void HoverChanged_IsNotRaisedAgainForTheSameHoverTarget()
+        {
+            Connect();
+            var hovers = new List<HoverTarget>();
+            panel.HoverChanged += hovers.Add;
+
+            PageReportsHover("clickable", "https://example.com/a");
+            PageReportsHover("clickable", "https://example.com/a");
+            PageReportsHover("textField");
+
+            WaitPumped(() => panel.Hover.Kind == HoverKind.TextField);
+            Assert.AreEqual(2, hovers.Count, "the repeated report raised no event");
+            Assert.AreEqual(HoverKind.Clickable, hovers[0].Kind);
+            Assert.AreEqual(HoverKind.TextField, hovers[1].Kind);
+        }
+
+        [Test]
+        public void HoverChanged_RaisesNone_WhenTheBackendIsTornDown()
+        {
+            Connect();
+            var hovers = new List<HoverTarget>();
+            panel.HoverChanged += hovers.Add;
+            PageReportsHover("clickable", "https://example.com/a");
+            WaitPumped(() => hovers.Count == 1);
+
+            panel.Disconnect(); // what switching the Backend or disabling the Panel does
+
+            Assert.AreEqual(2, hovers.Count);
+            Assert.AreEqual(HoverKind.None, hovers[1].Kind);
+            Assert.AreEqual(HoverKind.None, panel.Hover.Kind);
+        }
+
+        [Test]
+        public void HoverChanged_RaisesNone_WhenTheConnectionIsLost()
+        {
+            Connect();
+            var hovers = new List<HoverTarget>();
+            panel.HoverChanged += hovers.Add;
+            PageReportsHover("clickable", "https://example.com/a");
+            WaitPumped(() => hovers.Count == 1);
+
+            server.DropConnections();
+
+            WaitPumped(() => hovers.Count == 2);
+            Assert.AreEqual(HoverKind.None, hovers[1].Kind);
+        }
+
         [Test]
         public void StateChanged_ReportsConnectedAfterConnecting()
         {

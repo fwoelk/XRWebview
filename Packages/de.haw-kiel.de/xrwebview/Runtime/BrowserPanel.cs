@@ -96,8 +96,18 @@ namespace XRWebview
         /// <summary>Raised after each Frame is decoded into the Backend's texture.</summary>
         internal event Action FrameDecoded;
 
-        /// <summary>What the page reports under the Pointer.</summary>
-        internal HoverTarget Hover { get; private set; }
+        /// <summary>What the page reports under the Pointer: its kind and, over a link, the address. <see cref="HoverTarget.None"/> while the Pointer is off the page or no Backend is connected.</summary>
+        public HoverTarget Hover { get; private set; }
+
+        /// <summary>Raised on the main thread when <see cref="Hover"/> changes, also with <see cref="HoverTarget.None"/> when the Pointer leaves the page, the Backend is switched or the connection is lost. Not raised for a repeated report.</summary>
+        public event Action<HoverTarget> HoverChanged;
+
+        void SetHover(HoverTarget hover)
+        {
+            if (hover.Kind == Hover.Kind && hover.Link == Hover.Link) return;
+            Hover = hover;
+            HoverChanged?.Invoke(hover);
+        }
 
         /// <summary>The page reports a text field gaining (true) or losing (false) focus. Survives Backend recreation.</summary>
         internal event Action<bool> EditableFocusChanged;
@@ -392,7 +402,7 @@ namespace XRWebview
 
         void WireBackend(IBrowserBackend session)
         {
-            session.HoverTargetChanged += h => { if (backend == session) Hover = h; };
+            session.HoverTargetChanged += h => { if (backend == session) SetHover(h); };
             session.EditableFocusChanged += focused => { if (backend == session) EditableFocusChanged?.Invoke(focused); };
             // A lost connection is shown by the Status Bar while the Backend reconnects; only other failures cover the page.
             session.Error += msg => { if (backend == session && !ShuttingDown && session.State != ConnectionState.Lost) Fail(msg); };
@@ -437,7 +447,7 @@ namespace XRWebview
         {
             backend?.Dispose();
             backend = null;
-            Hover = HoverTarget.None;
+            SetHover(HoverTarget.None);
             BackendChanged?.Invoke();
         }
     }
