@@ -68,6 +68,10 @@ Issues live in GitLab Issues (`glab` CLI). See `docs/agents/issue-tracker.md`.
 
 Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
+### GitHub mirror
+
+GitLab is the source of truth; `github.com/fwoelk/XRWebview` is a push-only mirror of `main` and tags. Sync steps and release copy are in `docs/agents/github-mirror.md`.
+
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
