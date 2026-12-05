@@ -58,6 +58,7 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             yield return Step(MouseClick_AlongsideTap_DoesNotClickAgain());
             yield return Step(Tap_OnField_FocusesIt());
             yield return Step(Hover_ReportsLink_AndLeavingClearsIt());
+            yield return Step(Pointing_ReportsTheControllerWhoseRayIsOnThePage());
             yield return Step(Reticle_FollowsShowReticleAndTheStyle());
             yield return Step(Drag_ScrollsPage_WithMomentum_AndDoesNotClick());
             yield return Step(DraggingOffThePage_EndsTheTouchThere());
@@ -119,6 +120,20 @@ document.addEventListener('click',e=>{__clicks++;__last=e.target.id||e.target.ta
             yield return WaitFor(() => panel.Hover.Kind == HoverKind.None, 2f);
             Check(panel.Hover.Kind == HoverKind.None, "leaving the page clears the hover, got " + panel.Hover.Kind);
             Check(!panel.PointerOver, "the Pointer is off the page");
+        }
+
+        IEnumerator Pointing_ReportsTheControllerWhoseRayIsOnThePage()
+        {
+            var interactable = panel.GetComponentInChildren<PageInteractable>(true);
+            var pointing = new List<PointingHand>();
+            interactable.GetPointing(pointing);
+            Check(pointing.Count == 0, "nobody points at the page while the ray is parked below it, got " + pointing.Count);
+
+            yield return AimAt(Button);
+            yield return Wait(0.3f);
+            interactable.GetPointing(pointing);
+            Check(pointing.Count == 1 && pointing[0].Hand == HapticHand.Right, "the right controller points at the page, got " + string.Join(",", pointing.Select(p => p.Hand)));
+            Check(pointing.Count == 1 && Vector3.Distance(pointing[0].Hit, DocToWorld(Button)) < 0.03f, "its ray hit is on the button");
         }
 
         IEnumerator Reticle_FollowsShowReticleAndTheStyle()

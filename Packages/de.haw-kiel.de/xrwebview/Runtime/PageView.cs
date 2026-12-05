@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -27,6 +28,8 @@ namespace XRWebview
         Texture shownTexture;
         float shownScaleY;
         PanelReticle reticle;
+        PageInteractable interactable;
+        readonly List<PointingHand> pointing = new List<PointingHand>();
         readonly FeedbackCueTracker cueTracker = new FeedbackCueTracker();
 
         void OnEnable()
@@ -182,7 +185,13 @@ namespace XRWebview
             }
             else if (reticle != null) reticle.Hide(this);
             if (cues.Haptic != HapticCue.None || cues.Sound != SoundCue.None)
-                FeedbackOutput.Instance.Play(cues, panel.PageToWorld(uv));
+            {
+                var world = panel.PageToWorld(uv);
+                if (interactable == null) interactable = panel.GetComponentInChildren<PageInteractable>(true);
+                pointing.Clear();
+                if (interactable != null) interactable.GetPointing(pointing);
+                FeedbackOutput.Instance.Play(cues, world, HapticHandRule.Choose(pointing, world));
+            }
         }
     }
 }
