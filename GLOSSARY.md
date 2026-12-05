@@ -13,7 +13,7 @@ The Chrome instance running on the user's laptop that renders the pages.
 _Avoid_: Server, host browser
 
 **Headset Browser**:
-The Android system WebView running on the headset itself (`openwebview-unity`) that renders the pages when the Panel is switched off the Remote Browser.
+The Android system WebView running on the headset itself (the `openwebview` package) that renders the pages when the Panel is switched off the Remote Browser.
 _Avoid_: Local browser, native webview, in-headset browser
 
 **Session**:
