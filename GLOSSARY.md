@@ -48,8 +48,12 @@ _Avoid_: Laser, beam
 The shape drawn on the Panel at the Pointer; its shape shows what a press would do there.
 _Avoid_: Cursor, crosshair
 
+**Reticle style**:
+The colors, size, distance from the page and transition time the Reticle is drawn with. The Host app sets it on the Panel, and can also hide the Reticle.
+_Avoid_: Reticle theme, cursor skin
+
 **Hover target**:
-What the page reports is under the Pointer: something clickable, a text field, or nothing, plus a link's address.
+What the page reports is under the Pointer: something clickable, a text field, or nothing, plus a link's address. The address is checked before it is passed on: only http, https and file addresses, shortened when long.
 _Avoid_: Hovered element, target
 
 **Touch**:
