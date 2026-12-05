@@ -10,15 +10,15 @@ namespace XRWebview.Tests
         static void AssertColor(Color expected, Color actual) => Assert.That(actual, Is.EqualTo(expected).Using(ColorEqualityComparer.Instance));
 
         [Test]
-        public void Default_IsTheLookBeforeTheStyleExisted()
+        public void Default_IsTheLook()
         {
             var style = new ReticleStyle();
 
-            AssertColor(new Color(0.1f, 0.9f, 1f), style.idleColor);
-            AssertColor(new Color(0.1f, 0.9f, 1f), style.hoverColor);
+            AssertColor(new Color(1f, 1f, 0.878f), style.idleColor);
+            AssertColor(new Color(1f, 1f, 0.878f), style.hoverColor);
             AssertColor(new Color(1f, 0.55f, 0.1f), style.pressedColor);
             AssertColor(Color.black, style.outlineColor);
-            Assert.AreEqual(0.025f, style.diameter);
+            Assert.AreEqual(0.0125f, style.diameter);
             Assert.AreEqual(0.02f, style.zOffset);
             Assert.AreEqual(0f, style.transitionSeconds);
         }
@@ -40,14 +40,14 @@ namespace XRWebview.Tests
         }
 
         [Test]
-        public void SizeMeters_DefaultKeepsTheOldSizes()
+        public void SizeMeters_DefaultSizes()
         {
             var style = new ReticleStyle();
 
-            Assert.AreEqual(0.025f, ReticleLook.SizeMeters(style, ReticleShape.Ring), 1e-6f);
-            Assert.AreEqual(0.035f, ReticleLook.SizeMeters(style, ReticleShape.FilledRing), 1e-6f);
-            Assert.AreEqual(0.0325f, ReticleLook.SizeMeters(style, ReticleShape.IBeam), 1e-6f);
-            Assert.AreEqual(0.0175f, ReticleLook.SizeMeters(style, ReticleShape.Pressed), 1e-6f);
+            Assert.AreEqual(0.0125f, ReticleLook.SizeMeters(style, ReticleShape.Ring), 1e-6f);
+            Assert.AreEqual(0.0175f, ReticleLook.SizeMeters(style, ReticleShape.FilledRing), 1e-6f);
+            Assert.AreEqual(0.01625f, ReticleLook.SizeMeters(style, ReticleShape.IBeam), 1e-6f);
+            Assert.AreEqual(0.00875f, ReticleLook.SizeMeters(style, ReticleShape.Pressed), 1e-6f);
         }
 
         [Test]

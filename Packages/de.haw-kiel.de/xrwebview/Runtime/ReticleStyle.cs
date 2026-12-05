@@ -11,15 +11,15 @@ namespace XRWebview
     public sealed class ReticleStyle
     {
         [Tooltip("Ring while the Pointer is on the page and nothing is under it.")]
-        public Color idleColor = new Color(0.1f, 0.9f, 1f);
+        public Color idleColor = new Color(1f, 1f, 0.878f);
         [Tooltip("Filled ring over something clickable, I-beam over a text field.")]
-        public Color hoverColor = new Color(0.1f, 0.9f, 1f);
+        public Color hoverColor = new Color(1f, 1f, 0.878f);
         [Tooltip("While the Touch is pressed.")]
         public Color pressedColor = new Color(1f, 0.55f, 0.1f);
         [Tooltip("Rim behind the shape, so it reads on light and dark pages alike.")]
         public Color outlineColor = Color.black;
         [Tooltip("Size of the ring in meters; the other shapes are scaled from it.")]
-        public float diameter = 0.025f;
+        public float diameter = 0.0125f;
         [Tooltip("Distance in front of the page in meters.")]
         public float zOffset = 0.02f;
         [Tooltip("Seconds colors and size take to follow a change. 0 snaps.")]

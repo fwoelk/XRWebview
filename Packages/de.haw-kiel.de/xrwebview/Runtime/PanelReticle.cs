@@ -59,7 +59,7 @@ namespace XRWebview
                 case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32));
                 case ReticleShape.IBeam:
                     return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)));
-                default: return (RingMesh(0.45f, 1f, 32), RingMesh(0.6f, 0.85f, 32));
+                default: return (RingMesh(0.6f, 1f, 32), RingMesh(0.72f, 0.88f, 32));
             }
         }
 
