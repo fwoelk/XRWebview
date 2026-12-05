@@ -1,6 +1,6 @@
 {
   "name": "de.haw-kiel.de.xrwebview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "displayName": "XR Webview",
   "description": "A world-space browser panel for XR using the Headset Browser (Android WebView) on Quest 3 with a switch to a Remote Browser (Chrome over CDP).",
   "unity": "6000.6",
