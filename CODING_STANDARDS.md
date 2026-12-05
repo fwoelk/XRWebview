@@ -5,7 +5,7 @@ Judgement calls for review. Mechanical rules (names, banned APIs, file locations
 ## Host app API
 
 - Only what a Host app needs is `public` on `BrowserPanel`; everything else is `internal` (`Runtime/AssemblyInfo.cs` shows it to tests and Editor code).
-- An API change updates the package `README.md`, `CLAUDE.md` and any ADR it contradicts in the same slice. Code that contradicts an ADR is a finding: fix the code or amend the ADR.
+- An API change updates the package `README.md`, `AGENTS.md` and any ADR it contradicts in the same slice. Code that contradicts an ADR is a finding: fix the code or amend the ADR.
 - The package never depends on demo code in `Assets/`. Demo-only behaviour (like `PanelSizeStickDemo`) lives in `Assets/`, behind `UNITY_EDITOR || DEVELOPMENT_BUILD`.
 
 ## Tidy up after the change
