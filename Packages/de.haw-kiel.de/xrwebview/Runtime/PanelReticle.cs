@@ -5,16 +5,15 @@ namespace XRWebview
     /// <summary>The Reticle: the shape on the Panel at the Pointer, showing what a press would do there (see <see cref="ReticleShape"/>). A child of the Panel, drawn only under its owner token.</summary>
     public sealed class PanelReticle : MonoBehaviour
     {
-        const float SizeMeters = 0.025f;
-        static readonly Color IdleColor = new Color(0.1f, 0.9f, 1f);
-        static readonly Color PressedColor = new Color(1f, 0.55f, 0.1f);
-
         sealed class Group
         {
             public GameObject Root;
-            public Material Accent;
-            public float Scale;
+            public Material Outline, Accent;
         }
+
+        // What is drawn now; it follows the style's target with its transition time and snaps when the Reticle appears.
+        Color shownColor;
+        float shownSize;
 
         BrowserPanel panel;
         readonly Group[] groups = new Group[System.Enum.GetValues(typeof(ReticleShape)).Length];
@@ -32,30 +31,35 @@ namespace XRWebview
             go.transform.SetParent(panel.transform, false);
             var reticle = go.AddComponent<PanelReticle>();
             reticle.panel = panel;
+            var defaults = new ReticleStyle(); // initial colors only; Show sets the real ones
             foreach (ReticleShape shape in System.Enum.GetValues(typeof(ReticleShape)))
             {
-                var (outline, accent, scale) = ShapeMeshes(shape);
+                var (outline, accent) = ShapeMeshes(shape);
                 var root = new GameObject(shape.ToString());
                 root.transform.SetParent(go.transform, false);
                 // Dark outline first so the Reticle reads on light and dark pages alike, the accent in front of it.
-                AddShape(root.transform, source, Color.black, 0f, outline);
-                reticle.groups[(int)shape] = new Group { Root = root, Scale = scale, Accent = AddShape(root.transform, source, IdleColor, -0.001f, accent) };
+                reticle.groups[(int)shape] = new Group
+                {
+                    Root = root,
+                    Outline = AddShape(root.transform, source, defaults.outlineColor, 0f, outline),
+                    Accent = AddShape(root.transform, source, defaults.idleColor, -0.001f, accent),
+                };
                 root.SetActive(false);
             }
             go.SetActive(false);
             return reticle;
         }
 
-        /// <summary>Outline and accent meshes of a shape in a unit square around the Pointer, and the size factor the shape is drawn at.</summary>
-        public static (Mesh outline, Mesh accent, float scale) ShapeMeshes(ReticleShape shape)
+        /// <summary>Outline and accent meshes of a shape in a unit square around the Pointer. The size factor is <see cref="ReticleLook.ShapeScale"/>.</summary>
+        public static (Mesh outline, Mesh accent) ShapeMeshes(ReticleShape shape)
         {
             switch (shape)
             {
-                case ReticleShape.FilledRing: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.8f, 32), 1.4f);
-                case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32), 0.7f);
+                case ReticleShape.FilledRing: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.8f, 32));
+                case ReticleShape.Pressed: return (RingMesh(0f, 1f, 32), RingMesh(0f, 0.75f, 32));
                 case ReticleShape.IBeam:
-                    return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)), 1.3f);
-                default: return (RingMesh(0.45f, 1f, 32), RingMesh(0.6f, 0.85f, 32), 1f);
+                    return (Merge(IBeamRects(0.12f)), Merge(IBeamRects(0f)));
+                default: return (RingMesh(0.6f, 1f, 32), RingMesh(0.72f, 0.88f, 32));
             }
         }
 
@@ -128,16 +132,28 @@ namespace XRWebview
 
         object owner;
 
-        /// <summary>Draws the Reticle at <paramref name="uv"/> (Panel texture coordinates) for <paramref name="owner"/>.</summary>
-        public void Show(object owner, Vector2 uv, ReticleShape shape)
+        /// <summary>Draws the Reticle at <paramref name="uv"/> (Panel texture coordinates) for <paramref name="owner"/>, looking as <paramref name="style"/> says.</summary>
+        public void Show(object owner, Vector2 uv, ReticleShape shape, ReticleStyle style)
         {
             this.owner = owner;
             var group = groups[(int)shape];
             for (int i = 0; i < groups.Length; i++) groups[i].Root.SetActive(groups[i] == group);
-            float size = SizeMeters * group.Scale;
-            transform.localScale = new Vector3(size, size, 1f);
-            transform.localPosition = panel.PageToLocal(uv, -0.02f);
-            group.Accent.color = shape == ReticleShape.Pressed ? PressedColor : IdleColor;
+            var targetColor = ReticleLook.AccentColor(style, shape);
+            float targetSize = ReticleLook.SizeMeters(style, shape);
+            if (!gameObject.activeSelf)
+            {
+                shownColor = targetColor;
+                shownSize = targetSize;
+            }
+            else
+            {
+                shownColor = ReticleLook.Follow(shownColor, targetColor, Time.unscaledDeltaTime, style.transitionSeconds);
+                shownSize = ReticleLook.Follow(shownSize, targetSize, Time.unscaledDeltaTime, style.transitionSeconds);
+            }
+            transform.localScale = new Vector3(shownSize, shownSize, 1f);
+            transform.localPosition = panel.PageToLocal(uv, -style.zOffset);
+            group.Accent.color = shownColor;
+            group.Outline.color = style.outlineColor;
             gameObject.SetActive(true);
         }
 

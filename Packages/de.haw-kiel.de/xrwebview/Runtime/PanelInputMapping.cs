@@ -10,6 +10,17 @@ namespace XRWebview
         public static bool IsOverPage(Vector3 panelLocal, Vector2 pageSize) =>
             Mathf.Abs(panelLocal.x) <= pageSize.x * 0.5f && Mathf.Abs(panelLocal.y) <= pageSize.y * 0.5f;
 
+        /// <summary>Where a ray, given in the Panel's local space, crosses the page plane (z = 0); false when it points away from it, runs parallel to it or crosses beside the page.</summary>
+        public static bool TryHitPage(Vector3 localOrigin, Vector3 localDirection, Vector2 pageSize, out Vector3 localHit)
+        {
+            localHit = default;
+            if (Mathf.Abs(localDirection.z) < 1e-6f) return false;
+            float t = -localOrigin.z / localDirection.z;
+            if (t < 0f) return false;
+            localHit = localOrigin + localDirection * t;
+            return IsOverPage(localHit, pageSize);
+        }
+
         /// <summary>Only tracked pointers (ray and poke) drive the Panel. The Simulator's and the Editor's mouse also reach it as <c>mouse</c> pointer events and are ignored.</summary>
         public static bool IsTracked(string pointerType) => pointerType == UnityEngine.UIElements.PointerType.tracked;
 

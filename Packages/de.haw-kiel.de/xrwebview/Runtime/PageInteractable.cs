@@ -47,9 +47,43 @@ namespace XRWebview
         {
             var panel = GetComponentInParent<BrowserPanel>();
             if (panel == null) return false;
-            Vector3 world = interactor.GetAttachTransform(this).position;
-            if (interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit)) world = hit.point;
-            return PanelInputMapping.IsOverPage(panel.transform.InverseTransformPoint(world), panel.PageSize);
+            return PanelInputMapping.IsOverPage(panel.transform.InverseTransformPoint(HitPoint(interactor)), panel.PageSize);
+        }
+
+        Vector3 HitPoint(IXRInteractor interactor)
+        {
+            if (interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit)) return hit.point;
+            return interactor.GetAttachTransform(this).position;
+        }
+
+        readonly List<IXRInteractor> registered = new List<IXRInteractor>();
+
+        /// <summary>
+        /// Adds the controllers whose ray is on the page view now: their hand and where they hit. For choosing who feels a cue. XRI does not
+        /// list the page as hovered while it handles the hit as UI, so the rays are intersected with the page directly.
+        /// </summary>
+        internal void GetPointing(List<PointingHand> into)
+        {
+            var panel = GetComponentInParent<BrowserPanel>();
+            if (panel == null || interactionManager == null) return;
+            registered.Clear();
+            interactionManager.GetRegisteredInteractors(registered);
+            foreach (var interactor in registered)
+            {
+                if (!(interactor is IXRRayProvider ray) || !(interactor is Behaviour behaviour) || !behaviour.isActiveAndEnabled) continue;
+                var origin = ray.GetOrCreateRayOrigin();
+                var panelTransform = panel.transform;
+                if (!PanelInputMapping.TryHitPage(panelTransform.InverseTransformPoint(origin.position), panelTransform.InverseTransformDirection(origin.forward), panel.PageSize, out var hitLocal))
+                    continue;
+                HapticHand hand;
+                switch (interactor.handedness)
+                {
+                    case InteractorHandedness.Left: hand = HapticHand.Left; break;
+                    case InteractorHandedness.Right: hand = HapticHand.Right; break;
+                    default: hand = HapticHand.None; break;
+                }
+                into.Add(new PointingHand(hand, panelTransform.TransformPoint(hitLocal)));
+            }
         }
 
         void Mute(IXRInteractor interactor)

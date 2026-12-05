@@ -1,8 +1,8 @@
 namespace XRWebview
 {
     /// <summary>
-    /// Script injected into every page of the Remote Browser: outlines the link, button or text field under the Pointer
-    /// (cyan for things to click, green for text fields). DevTools overlays are not part of screencast Frames, so the
+    /// Script injected into every page of the Remote Browser: outlines the text field under the Pointer in green
+    /// (links and buttons get no outline, the Reticle and <c>HoverChanged</c> show them). DevTools overlays are not part of screencast Frames, so the
     /// outline is drawn by the page itself.
     /// </summary>
     public static class HoverHighlight
@@ -55,7 +55,7 @@ namespace XRWebview
     if (field) { show(field, '#3cff6e'); reportHover('textField'); return; }
     const el = t.closest(clickable) || pointerAncestor(t);
     const a = t.closest('a[href]');
-    if (el) show(el, '#19e6ff'); else box.style.display = 'none';
+    box.style.display = 'none';
     reportHover(el ? 'clickable' : 'none', el && a ? a.href : null);
   };
   let editable = false;

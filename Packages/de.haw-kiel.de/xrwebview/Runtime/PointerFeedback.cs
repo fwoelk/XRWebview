@@ -6,6 +6,8 @@ namespace XRWebview
     public readonly struct HoverTarget
     {
         public readonly HoverKind Kind;
+
+        /// <summary>The link's address, or null. Already checked (see <see cref="SanitizeLink"/>): only http, https and file addresses without control characters, at most 300 characters, so a Host app can show it as it is.</summary>
         public readonly string Link;
 
         public HoverTarget(HoverKind kind, string link)

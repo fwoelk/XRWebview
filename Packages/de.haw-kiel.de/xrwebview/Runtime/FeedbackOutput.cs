@@ -6,7 +6,7 @@ using UnityEngine.InputSystem.XR;
 namespace XRWebview
 {
     /// <summary>
-    /// Plays <see cref="FeedbackCues"/>: a haptic impulse on the right controller and a sound generated at startup (no audio assets),
+    /// Plays <see cref="FeedbackCues"/>: a haptic impulse on the controller that points at the Panel (the right one when unknown) and a sound generated at startup (no audio assets),
     /// positioned where the cue happened. Strengths, durations and volume are adjustable in the Inspector. Created on demand by
     /// <see cref="Instance"/> when none is in the scene; add it to a scene object to change the values.
     /// </summary>
@@ -62,10 +62,18 @@ namespace XRWebview
         }
 
         /// <summary>Fires the haptic on the right controller and the sound at <paramref name="worldPosition"/>.</summary>
-        public void Play(FeedbackCues cues, Vector3 worldPosition)
+        public void Play(FeedbackCues cues, Vector3 worldPosition) => Play(cues, worldPosition, HapticHand.Right);
+
+        /// <summary>Raised for every cue played, with the hand that got the haptic. Lets tests see cues that a headless run cannot feel or hear.</summary>
+        internal static event System.Action<FeedbackCues, HapticHand> Played;
+
+        /// <summary>Fires the haptic on <paramref name="hand"/> and the sound at <paramref name="worldPosition"/>.</summary>
+        internal void Play(FeedbackCues cues, Vector3 worldPosition, HapticHand hand)
         {
+            Played?.Invoke(cues, hand);
             var impulse = cues.Haptic == HapticCue.Tick ? tick : click;
-            if (cues.Haptic != HapticCue.None && XRController.rightHand is XRControllerWithRumble rumble)
+            var controller = hand == HapticHand.Left ? XRController.leftHand : XRController.rightHand;
+            if (cues.Haptic != HapticCue.None && controller is XRControllerWithRumble rumble)
                 rumble.SendImpulse(impulse.x, impulse.y);
 
             var clip = cues.Sound == SoundCue.Click ? clickClip : null;
