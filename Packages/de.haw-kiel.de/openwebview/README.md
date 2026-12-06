@@ -5,6 +5,9 @@
 > Reid Persson, see `LICENSE.md`), copied from `openwebview-unity` tag `v0.1.0`, commit
 > `0b9ce8a7ecf7ff1b7e1b139df80b1da81d01c938`, without history. Changes are made in this repo from
 > now on (XRWebview ADR 0006). Later upstream changes are manual diffs against that commit.
+>
+> **Duplicate copy:** `openwebview-unity` is not archived and still holds this code and its history.
+> Changes made there do not reach this repo; this repo is the only place for changes.
 
 A **free, self-contained live Android WebView for Unity**, rendered onto a world-space texture.
 Built for Meta Quest 3/3S and other Android XR devices running **Vulkan**. No Vuplex, no host-app
